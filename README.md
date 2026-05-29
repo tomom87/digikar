@@ -10,6 +10,11 @@ last_updated: 2026-05-29
 
 デジカル（**M3 DigiKar** / エムスリーデジカル）向け非公式ツール集。Chrome 拡張 + 文書雛形 + API リファレンスのモノレポ。MIT License（商用利用OK）。
 
+> 🤝 **貢献歓迎**: 機能追加・薬剤追加・スニペット追加など、どんどん受け付けます。
+> push 権ほしい人は [Issue](https://github.com/tomom87/digikar/issues/new) で GitHub ID を添えて一声ください（Collaborator 追加します）。
+> 軽い要望・質問・アイデアは [Discussions](https://github.com/tomom87/digikar/discussions) へ。
+> Fork → PR の通常 OSS フローも歓迎。配置ルールは [STRUCTURE.md](./STRUCTURE.md) を参照。
+
 > ⚠️ **非公式**: M3 / エムスリーデジカル株式会社とは無関係なコミュニティプロジェクト。M3 公式サポートなし。
 
 ## モジュール索引（「○○が欲しい」→「ここを見る」）
