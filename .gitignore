@@ -1,0 +1,44 @@
+# Node / Vite
+node_modules/
+dist/
+dist-ssr/
+*.local
+*.tsbuildinfo
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# Build artifacts
+*.zip
+*.bak
+vite.config.ts.timestamp-*.mjs
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Patient / Clinic data (do NOT commit)
+**/patient_data/
+**/real_*.json
+**/real_*.csv

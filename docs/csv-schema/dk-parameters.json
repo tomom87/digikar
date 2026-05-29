@@ -1,0 +1,1532 @@
+﻿{
+  "schema_version": "1.7",
+  "last_updated": "2026-05-28",
+  "source": "digikar_dk_parameters.csv をJSON化＋検査結果API実機抽出データを統合（コミュニティによる実機観測）。v1.4で自己負担額関連の手段集約、v1.5で /api/patient_visits/{visit_id}/rece_accounts/new を実機特定。 v1.6で隠しパラメータ探索のファズ結果（実機テスト雛形 / 患者ID <example>で33件全て未認識）と DK_PATIENT_EXAMINATION_RESULTS の出力フォーマット規則を追加。 v1.7で /public_api/patients/{pid}/vitals の全フィールド構造を実機確定（患者ID <example>, measured_on 2026-05-28）。",
+  "notes": [
+    "dk_template_parameters は『デジカル文書雛形の自動置換用パラメータ』(2026-05-02 観測時点で51件)。",
+    "examination_items は実機の /public_api/patients/{pid}/examination_results から抽出した検査項目辞書。",
+    "additional_extractable_items は /public_api 経由で取得実績がある DK_* 以外のエンドポイント一覧。",
+    "self_pay_amount_extraction は患者の自己負担額（円単位）を取得するための手段集約（2026-05-13追加）。",
+    "dk_template_parameters_negative はサーバーが認識しないパラメータの記録（命名規則推測の参考）。",
+    "dk_examination_results_format は DK_PATIENT_EXAMINATION_RESULTS の置換テキスト構造規則。Excel関数で個別検査値を抽出する際の根拠。",
+    "vitals エンドポイントは12フィールド。腹囲(abdominal_circumference)、体温、脈拍、SpO2、頭囲、胸囲を含む（DK_VITAL_*の5個より広い）。"
+  ],
+  "dk_template_parameters": {
+    "description": "デジカル「文書雛形」の docx / xlsx 内に文字列として書くと、ダウンロード時に置換される自動パラメータ",
+    "total_count": 51,
+    "categories": {
+      "患者基本": [
+        {
+          "parameter": "DK_PATIENT_NUMBER",
+          "label": "患者番号",
+          "description": "患者番号"
+        },
+        {
+          "parameter": "DK_PATIENT_FULL_NAME",
+          "label": "患者氏名",
+          "description": "氏名"
+        },
+        {
+          "parameter": "DK_PATIENT_FULL_NAME_KANA",
+          "label": "患者氏名（カナ）",
+          "description": "氏名（カナ）"
+        },
+        {
+          "parameter": "DK_PATIENT_FULL_NAME_ROMAJI",
+          "label": "患者氏名（ローマ字）",
+          "description": "氏名（ローマ字）"
+        },
+        {
+          "parameter": "DK_PATIENT_GENDER",
+          "label": "性別",
+          "description": "性別"
+        },
+        {
+          "parameter": "DK_PATIENT_BIRTH_DATE_GREGORIAN",
+          "label": "生年月日（西暦）",
+          "description": "生年月日（西暦）"
+        },
+        {
+          "parameter": "DK_PATIENT_BIRTH_DATE_IMPERIAL",
+          "label": "生年月日（和暦）",
+          "description": "生年月日（和暦）"
+        },
+        {
+          "parameter": "DK_PATIENT_BIRTH_YEAR_GREGORIAN",
+          "label": "生年月日の年（西暦）",
+          "description": "生年月日の年（西暦）"
+        },
+        {
+          "parameter": "DK_PATIENT_BIRTH_YEAR_IMPERIAL",
+          "label": "生年月日の年（和暦）",
+          "description": "生年月日の年（和暦）"
+        },
+        {
+          "parameter": "DK_PATIENT_BIRTH_MONTH",
+          "label": "生年月日の月",
+          "description": "生年月日の月"
+        },
+        {
+          "parameter": "DK_PATIENT_BIRTH_DAY_OF_MONTH",
+          "label": "生年月日の日",
+          "description": "生年月日の日"
+        },
+        {
+          "parameter": "DK_PATIENT_AGE_YEARS",
+          "label": "年齢",
+          "description": "年齢（生年月日から計算）"
+        }
+      ],
+      "住所": [
+        {
+          "parameter": "DK_PATIENT_FULL_ADDRESS",
+          "label": "患者住所",
+          "description": "住所"
+        },
+        {
+          "parameter": "DK_PATIENT_PREFECTURE",
+          "label": "県",
+          "description": "県"
+        },
+        {
+          "parameter": "DK_PATIENT_CITY",
+          "label": "市",
+          "description": "市"
+        },
+        {
+          "parameter": "DK_PATIENT_ADDRESS_1",
+          "label": "行番号1",
+          "description": "行番号1"
+        },
+        {
+          "parameter": "DK_PATIENT_ADDRESS_2",
+          "label": "行番号2",
+          "description": "行番号2"
+        },
+        {
+          "parameter": "DK_PATIENT_ZIP_CODE",
+          "label": "郵便番号",
+          "description": "郵便番号"
+        },
+        {
+          "parameter": "DK_PATIENT_ZIP_CODE_3",
+          "label": "郵便番号(最初の3桁)",
+          "description": "郵便番号（最初の3桁）"
+        },
+        {
+          "parameter": "DK_PATIENT_ZIP_CODE_4",
+          "label": "郵便番号(最初の4桁)",
+          "description": "郵便番号（最初の4桁）"
+        }
+      ],
+      "連絡先": [
+        {
+          "parameter": "DK_PATIENT_PHONE_NUMBER",
+          "label": "電話番号1",
+          "description": "電話番号1"
+        },
+        {
+          "parameter": "DK_PATIENT_PHONE_NUMBER_2",
+          "label": "電話番号2",
+          "description": "電話番号2"
+        }
+      ],
+      "医療機関": [
+        {
+          "parameter": "DK_INSTITUTION_NAME",
+          "label": "医療機関名",
+          "description": "医療機関名"
+        },
+        {
+          "parameter": "DK_INSTITUTION_FULL_ADDRESS",
+          "label": "医療機関住所",
+          "description": "医療機関住所"
+        },
+        {
+          "parameter": "DK_INSTITUTION_PHONE_NUMBER",
+          "label": "医療機関電話番号",
+          "description": "医療機関電話番号"
+        },
+        {
+          "parameter": "DK_INSTITUTION_FAX_NUMBER",
+          "label": "医療機関FAX番号",
+          "description": "医療機関FAX番号"
+        }
+      ],
+      "医師": [
+        {
+          "parameter": "DK_DOCTOR_FULL_NAME",
+          "label": "医師名",
+          "description": "文書医師選択で選択された医師"
+        }
+      ],
+      "診療情報": [
+        {
+          "parameter": "DK_PATIENT_DISEASES",
+          "label": "傷病名",
+          "description": "傷病名タブ - 未転帰の病名"
+        },
+        {
+          "parameter": "DK_PATIENT_LATEST_MEDICATIONS",
+          "label": "直近投薬した医薬品",
+          "description": "最新日付カルテの医薬品"
+        },
+        {
+          "parameter": "DK_PATIENT_EXAMINATION_RESULTS",
+          "label": "直近の検査結果",
+          "description": "最新日付の検査結果（一括テキスト挿入。個別項目化はDK_*非対応）"
+        }
+      ],
+      "作成日": [
+        {
+          "parameter": "DK_DOCUMENT_DOWNLOAD_DATE_GREGORIAN",
+          "label": "作成日（西暦）",
+          "description": "文書を新規DLした西暦日付"
+        },
+        {
+          "parameter": "DK_DOCUMENT_DOWNLOAD_DATE_IMPERIAL",
+          "label": "作成日（和暦）",
+          "description": "文書を新規DLした和暦日付"
+        }
+      ],
+      "保険": [
+        {
+          "parameter": "DK_HEALTH_INSURANCE_PROVIDER_NUMBER",
+          "label": "保険者番号",
+          "description": "直近受付の保険者番号"
+        },
+        {
+          "parameter": "DK_HEALTH_INSURANCE_CODE",
+          "label": "記号",
+          "description": "直近受付の保険記号"
+        },
+        {
+          "parameter": "DK_HEALTH_INSURANCE_NUMBER",
+          "label": "番号",
+          "description": "直近受付の保険番号"
+        },
+        {
+          "parameter": "DK_HEALTH_INSURANCE_BRANCH_NUMBER",
+          "label": "枝番",
+          "description": "直近受付の保険枝番"
+        },
+        {
+          "parameter": "DK_HEALTH_INSURANCE_PAYABLE_RATIO",
+          "label": "負担割合",
+          "description": "直近受付の負担割合"
+        },
+        {
+          "parameter": "DK_HEALTH_INSURANCE_EFFECTIVE_FROM",
+          "label": "開始日",
+          "description": "直近受付の保険開始日"
+        },
+        {
+          "parameter": "DK_HEALTH_INSURANCE_EFFECTIVE_TO",
+          "label": "終了日",
+          "description": "直近受付の保険終了日"
+        },
+        {
+          "parameter": "DK_HEALTH_INSURANCE_INSURED_PERSON_NAME",
+          "label": "被保険者名",
+          "description": "直近受付の被保険者名"
+        }
+      ],
+      "公費": [
+        {
+          "parameter": "DK_PUBLIC_EXPENSE_1_PROVIDER_NUMBER",
+          "label": "公費1 負担者番号",
+          "description": "公費1 負担者番号"
+        },
+        {
+          "parameter": "DK_PUBLIC_EXPENSE_1_INSURED_PERSON_NUMBER",
+          "label": "公費1 受給者番号",
+          "description": "公費1 受給者番号"
+        },
+        {
+          "parameter": "DK_PUBLIC_EXPENSE_2_PROVIDER_NUMBER",
+          "label": "公費2 負担者番号",
+          "description": "公費2 負担者番号"
+        },
+        {
+          "parameter": "DK_PUBLIC_EXPENSE_2_INSURED_PERSON_NUMBER",
+          "label": "公費2 受給者番号",
+          "description": "公費2 受給者番号"
+        },
+        {
+          "parameter": "DK_PUBLIC_EXPENSE_3_PROVIDER_NUMBER",
+          "label": "公費3 負担者番号",
+          "description": "公費3 負担者番号"
+        },
+        {
+          "parameter": "DK_PUBLIC_EXPENSE_3_INSURED_PERSON_NUMBER",
+          "label": "公費3 受給者番号",
+          "description": "公費3 受給者番号"
+        }
+      ],
+      "バイタル": [
+        {
+          "parameter": "DK_VITAL_HEIGHT",
+          "label": "直近の身長",
+          "description": "患者最新日付の身長"
+        },
+        {
+          "parameter": "DK_VITAL_WEIGHT",
+          "label": "直近の体重",
+          "description": "患者最新日付の体重"
+        },
+        {
+          "parameter": "DK_VITAL_BMI",
+          "label": "直近のBMI",
+          "description": "患者最新日付のBMI"
+        },
+        {
+          "parameter": "DK_VITAL_BLOOD_PRESSURE_S",
+          "label": "直近の血圧S",
+          "description": "患者最新日付の血圧S"
+        },
+        {
+          "parameter": "DK_VITAL_BLOOD_PRESSURE_D",
+          "label": "直近の血圧D",
+          "description": "患者最新日付の血圧D"
+        }
+      ]
+    }
+  },
+  "examination_items": {
+    "description": "デジカル『カルテ画面 → 検査結果タブ』の検査項目（マスタ）。実機APIから患者1名分を抽出。クリニック全体の項目集合の部分集合である点に注意。",
+    "extracted_at": "2026-05-08",
+    "source_endpoint": "/public_api/patients/{patient_id}/examination_results",
+    "envelope_shape": "{ examination_results: [ { id, examined_on, examined_on_label, patient_id, lock_version, examination_result_items: [...] } ] }",
+    "item_fields": [
+      "id",
+      "value",
+      "value_type",
+      "base_value_label",
+      "base_value_min",
+      "base_value_max",
+      "base_value_type",
+      "abnormal_type",
+      "examination_result_master.{id, master_type, name, unit, lab_id, lab_center_item_code, jlac10_code, internal_medis_examination_master_id}",
+      "examination_result_comments[]"
+    ],
+    "schema": [
+      "name",
+      "unit",
+      "base_value_min",
+      "base_value_max",
+      "lab_center_item_code",
+      "master_type",
+      "lab_id",
+      "master_id"
+    ],
+    "items": [
+      {
+        "name": "ＡＳＴ（ＧＯＴ）",
+        "unit": "Ｕ／Ｌ",
+        "base_value_min": "8",
+        "base_value_max": "38",
+        "lab_center_item_code": "00810000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 537
+      },
+      {
+        "name": "ＡＬＴ（ＧＰＴ）",
+        "unit": "Ｕ／Ｌ",
+        "base_value_min": "4",
+        "base_value_max": "43",
+        "lab_center_item_code": "00830000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 538
+      },
+      {
+        "name": "γ－ＧＴ（γＧＴＰ）",
+        "unit": "Ｕ／Ｌ",
+        "base_value_min": "0",
+        "base_value_max": "48",
+        "lab_center_item_code": "00840000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 539
+      },
+      {
+        "name": "血糖",
+        "unit": "ｍｇ／ｄＬ",
+        "base_value_min": "60",
+        "base_value_max": "109",
+        "lab_center_item_code": "02710000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 540
+      },
+      {
+        "name": "ＬＤＬコレステロール",
+        "unit": "ｍｇ／ｄＬ",
+        "base_value_min": "70",
+        "base_value_max": "139",
+        "lab_center_item_code": "03030000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 541
+      },
+      {
+        "name": "中性脂肪（ＴＧ）",
+        "unit": "ｍｇ／ｄＬ",
+        "base_value_min": "30",
+        "base_value_max": "149",
+        "lab_center_item_code": "03130000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 543
+      },
+      {
+        "name": "血液一般検査",
+        "unit": "",
+        "base_value_min": "",
+        "base_value_max": "",
+        "lab_center_item_code": "51510000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 544,
+        "note": "グループ見出し（値なし）"
+      },
+      {
+        "name": "赤血球数",
+        "unit": "×10＾４/μL",
+        "base_value_min": "376",
+        "base_value_max": "500",
+        "lab_center_item_code": "51510001",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 545
+      },
+      {
+        "name": "白血球数",
+        "unit": "×10＾２/μL",
+        "base_value_min": "35",
+        "base_value_max": "91",
+        "lab_center_item_code": "51510002",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 546
+      },
+      {
+        "name": "ヘモグロビン量",
+        "unit": "ｇ／ｄＬ",
+        "base_value_min": "11.3",
+        "base_value_max": "15.2",
+        "lab_center_item_code": "51510003",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 547
+      },
+      {
+        "name": "ヘマトクリット値",
+        "unit": "％",
+        "base_value_min": "33.4",
+        "base_value_max": "44.9",
+        "lab_center_item_code": "51510005",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 548
+      },
+      {
+        "name": "ＭＣＶ",
+        "unit": "ｆＬ",
+        "base_value_min": "79.0",
+        "base_value_max": "100.0",
+        "lab_center_item_code": "51510006",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 549
+      },
+      {
+        "name": "ＭＣＨ",
+        "unit": "ｐｇ",
+        "base_value_min": "26.3",
+        "base_value_max": "34.3",
+        "lab_center_item_code": "51510007",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 550
+      },
+      {
+        "name": "ＭＣＨＣ",
+        "unit": "％",
+        "base_value_min": "30.7",
+        "base_value_max": "36.6",
+        "lab_center_item_code": "51510008",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 551
+      },
+      {
+        "name": "血小板数",
+        "unit": "×10＾４/μL",
+        "base_value_min": "13.0",
+        "base_value_max": "36.9",
+        "lab_center_item_code": "51530000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 552
+      },
+      {
+        "name": "ＣＲＰ定量",
+        "unit": "ｍｇ／ｄＬ",
+        "base_value_min": "0.00",
+        "base_value_max": "0.30",
+        "lab_center_item_code": "20510000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 553
+      },
+      {
+        "name": "クレアチニン",
+        "unit": "ｍｇ／ｄＬ",
+        "base_value_min": "0.47",
+        "base_value_max": "0.79",
+        "lab_center_item_code": "01740000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 572
+      },
+      {
+        "name": "ＨｂＡ１ｃ　ＮＧＳＰ",
+        "unit": "％",
+        "base_value_min": "4.6",
+        "base_value_max": "6.2",
+        "lab_center_item_code": "02740000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 574
+      },
+      {
+        "name": "ｅＧＦＲ",
+        "unit": "",
+        "base_value_min": "60.0",
+        "base_value_max": "99999.9",
+        "lab_center_item_code": "06200000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 575
+      },
+      {
+        "name": "尿素窒素",
+        "unit": "ｍｇ／ｄＬ",
+        "base_value_min": "8.0",
+        "base_value_max": "20.0",
+        "lab_center_item_code": "01700000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 576
+      },
+      {
+        "name": "ナトリウム",
+        "unit": "ｍＥｑ／Ｌ",
+        "base_value_min": "135",
+        "base_value_max": "150",
+        "lab_center_item_code": "03810000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 577
+      },
+      {
+        "name": "クロール",
+        "unit": "ｍＥｑ／Ｌ",
+        "base_value_min": "98",
+        "base_value_max": "110",
+        "lab_center_item_code": "03840000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 578
+      },
+      {
+        "name": "カリウム",
+        "unit": "ｍＥｑ／Ｌ",
+        "base_value_min": "3.5",
+        "base_value_max": "5.3",
+        "lab_center_item_code": "03870000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 579
+      },
+      {
+        "name": "アルブミン",
+        "unit": "ｇ／ｄＬ",
+        "base_value_min": "3.8",
+        "base_value_max": "5.3",
+        "lab_center_item_code": "00570000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 598
+      },
+      {
+        "name": "ＬＤ（ＩＦＣＣ）",
+        "unit": "Ｕ／Ｌ",
+        "base_value_min": "124",
+        "base_value_max": "222",
+        "lab_center_item_code": "00890000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 605
+      },
+      {
+        "name": "血清鉄",
+        "unit": "μｇ／ｄＬ",
+        "base_value_min": "48",
+        "base_value_max": "170",
+        "lab_center_item_code": "05110000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 610
+      },
+      {
+        "name": "フェリチン",
+        "unit": "ｎｇ／ｍＬ",
+        "base_value_min": "4",
+        "base_value_max": "120",
+        "lab_center_item_code": "20800000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 611
+      },
+      {
+        "name": "ＴＳＨ",
+        "unit": "μＩＵ／mL",
+        "base_value_min": "0.54",
+        "base_value_max": "4.54",
+        "lab_center_item_code": "14510000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 615
+      },
+      {
+        "name": "Ｆｒｅｅ　Ｔ4",
+        "unit": "ｎｇ／ｄＬ",
+        "base_value_min": "0.97",
+        "base_value_max": "1.72",
+        "lab_center_item_code": "14550000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 617
+      },
+      {
+        "name": "総コレステロール",
+        "unit": "ｍｇ／ｄＬ",
+        "base_value_min": "130",
+        "base_value_max": "219",
+        "lab_center_item_code": "03010000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 688
+      },
+      {
+        "name": "総蛋白",
+        "unit": "ｇ／ｄＬ",
+        "base_value_min": "6.5",
+        "base_value_max": "8.3",
+        "lab_center_item_code": "00550000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 716
+      },
+      {
+        "name": "Ａ／Ｇ　比",
+        "unit": "",
+        "base_value_min": "1.1",
+        "base_value_max": "2.3",
+        "lab_center_item_code": "00580000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 717
+      },
+      {
+        "name": "網状赤血球数",
+        "unit": "ｏ／ｏｏ",
+        "base_value_min": "2",
+        "base_value_max": "26",
+        "lab_center_item_code": "51550000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 799
+      },
+      {
+        "name": "ＴＩＢＣ",
+        "unit": "μｇ／ｄＬ",
+        "base_value_min": "235",
+        "base_value_max": "432",
+        "lab_center_item_code": "05130000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 912
+      },
+      {
+        "name": "ＵＩＢＣ",
+        "unit": "μｇ／ｄＬ",
+        "base_value_min": "108",
+        "base_value_max": "316",
+        "lab_center_item_code": "05160000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 913
+      },
+      {
+        "name": "前立腺特異抗原PSA CLEIA法",
+        "unit": "ｎｇ／ｍＬ",
+        "base_value_min": "0.00",
+        "base_value_max": "4.00",
+        "lab_center_item_code": "50280000",
+        "master_type": "lab",
+        "lab_id": 35,
+        "master_id": 5502
+      }
+    ],
+    "extraction_caveats": [
+      "本リストは2患者分の examination_results をmaster_idでユニオン。クリニック全体マスタの部分集合。",
+      "全院マスタを返すエンドポイント（/public_api/examination_result_masters 等）は404で公開されていない。",
+      "辞書を完全化するには更に複数患者の examination_results を集約する必要がある。",
+      "lab_center_item_code は10桁の検査センターコード（SRL等）。jlac10_code は本データセットでは null。"
+    ],
+    "source_patients_count": 3
+  },
+  "additional_extractable_items": {
+    "description": "DK_*文書置換以外で API 経由で取得実績のあるエンドポイントとそのフィールド構造。実機Network観測 + 拡張機能のソース照合。2026-05-08更新。",
+    "todo": [
+      "デジスマAPIのレスポンスを最新患者で再確認（visits.search / patients/configs）",
+      "examination_items は新規検査オーダーの都度、対象患者ページで examination_results を取得して master_id ユニオンで追加"
+    ],
+    "digikar_endpoints": [
+      {
+        "category": "患者基本",
+        "endpoint": "/public_api/patients/{pid}",
+        "method": "GET",
+        "envelope": "{ patient: {...} }",
+        "fields": [
+          "id",
+          "name",
+          "kana_name",
+          "birthday",
+          "age",
+          "age_label",
+          "gender",
+          "prefecture",
+          "city",
+          "address1",
+          "address2",
+          "zip_code",
+          "zip_code3",
+          "zip_code4",
+          "zipcode",
+          "phone_number",
+          "phone_number2",
+          "orca_patient_id (デジカル患者番号 = レセコン連携)",
+          "comment",
+          "comment_lock_version",
+          "created_at",
+          "last_confirmed_on",
+          "care_facility (施設入居の有無)",
+          "pregnancy",
+          "health_insurances (ネスト配列)"
+        ],
+        "note": "DK_PATIENT_* と直接マッピング可能"
+      },
+      {
+        "category": "患者一覧",
+        "endpoint": "/public_api/current_medical_institution/patients?keyword=&limit=100&offset=0",
+        "method": "GET",
+        "purpose": "全患者ページング取得（本リポの extensions/reception で使用）",
+        "note": "limit×offsetでループ。bulk-upsert-digikar-patientsと連動"
+      },
+      {
+        "category": "患者番号採番",
+        "endpoint": "/public_api/patient_numbers/new",
+        "method": "GET",
+        "purpose": "新規患者番号の採番（本リポの extensions/reception で使用）"
+      },
+      {
+        "category": "受付一覧",
+        "endpoint": "/public_api/current_medical_institution/reception_list?yyyymmdd={yyyymmdd}&show_reservations=true",
+        "method": "GET",
+        "purpose": "当日の受付患者一覧"
+      },
+      {
+        "category": "サマリ",
+        "endpoint": "/public_api/patients/{pid}/summary",
+        "method": "GET / PUT / POST",
+        "envelope": "{ patient_summary: { id, patient_id, summary, lock_version } }",
+        "fields": [
+          "id",
+          "patient_id",
+          "summary (本文文字列)",
+          "lock_version"
+        ],
+        "note": "summaryは患者プロフィール上部に表示される自由記述。書き込みは PUT が必要（lock_version 楽観ロックあり）"
+      },
+      {
+        "category": "傷病名",
+        "endpoint": "/public_api/patients/{pid}/patient_disease_names",
+        "method": "GET",
+        "envelope": "{ patient_disease_names: [...] }",
+        "fields": [
+          "id",
+          "patient_id",
+          "started_on (発症日)",
+          "resulted_on (転帰日)",
+          "description",
+          "label",
+          "suspected (疑い病名フラグ)",
+          "acute (急性)",
+          "primary (主病名)",
+          "in_out_type",
+          "for_self_pay",
+          "specialty",
+          "disease_name (傷病名マスタ)",
+          "patient_disease_name_modifiers (修飾語)",
+          "lock_version"
+        ],
+        "note": "DK_PATIENT_DISEASES (= 未転帰の病名) はこの一覧から resulted_on=null を抽出した結果"
+      },
+      {
+        "category": "アレルギー",
+        "endpoint": "/public_api/patients/{pid}/allergies",
+        "method": "GET",
+        "envelope": "{ allergies: [...] }",
+        "note": "観測患者で空配列。フィールドは要・データ存在患者で再観測"
+      },
+      {
+        "category": "副作用",
+        "endpoint": "/public_api/patients/{pid}/side_effects",
+        "method": "GET",
+        "envelope": "{ side_effects: [...] }",
+        "note": "観測患者で空配列。フィールドは要・データ存在患者で再観測"
+      },
+      {
+        "category": "既往歴",
+        "endpoint": "/public_api/patients/{pid}/anamneses",
+        "method": "GET",
+        "envelope": "{ anamneses: [...] }",
+        "note": "観測患者で空配列。フィールドは要・データ存在患者で再観測"
+      },
+      {
+        "category": "バイタル",
+        "endpoint": "/public_api/patients/{pid}/vitals",
+        "method": "GET",
+        "envelope": "{ vitals: [ {...} ] }  ← 配列（複数measured_onごとに1要素）",
+        "note": "観測患者で空配列。DK_VITAL_HEIGHT/WEIGHT/BMI/BLOOD_PRESSURE_S/D の元データ。要・バイタル登録患者で再観測",
+        "fields_confirmed": "2026-05-28",
+        "fields": [
+          {
+            "name": "id",
+            "type": "int",
+            "desc": "バイタルレコードID"
+          },
+          {
+            "name": "patient_id",
+            "type": "int",
+            "desc": "患者ID"
+          },
+          {
+            "name": "measured_on",
+            "type": "date",
+            "desc": "測定日 YYYY-MM-DD"
+          },
+          {
+            "name": "systolic_blood_pressure",
+            "type": "int",
+            "desc": "収縮期血圧 mmHg (≒ DK_VITAL_BLOOD_PRESSURE_S)"
+          },
+          {
+            "name": "diastolic_blood_pressure",
+            "type": "int",
+            "desc": "拡張期血圧 mmHg (≒ DK_VITAL_BLOOD_PRESSURE_D)"
+          },
+          {
+            "name": "heart_rate",
+            "type": "int",
+            "desc": "脈拍 bpm （DK_*非対応）"
+          },
+          {
+            "name": "body_temperature",
+            "type": "float",
+            "desc": "体温 ℃ （DK_*非対応）"
+          },
+          {
+            "name": "spo2",
+            "type": "int",
+            "desc": "SpO2 % （DK_*非対応）"
+          },
+          {
+            "name": "weight",
+            "type": "float",
+            "desc": "体重 kg (≒ DK_VITAL_WEIGHT)"
+          },
+          {
+            "name": "bmi",
+            "type": "float",
+            "desc": "BMI (≒ DK_VITAL_BMI)"
+          },
+          {
+            "name": "abdominal_circumference",
+            "type": "float",
+            "desc": "腹囲 cm ★ DK_*非対応で重要"
+          },
+          {
+            "name": "height",
+            "type": "float",
+            "desc": "身長 cm (≒ DK_VITAL_HEIGHT)"
+          },
+          {
+            "name": "head_circumference",
+            "type": "float",
+            "desc": "頭囲 cm （DK_*非対応）"
+          },
+          {
+            "name": "chest_circumference",
+            "type": "float",
+            "desc": "胸囲 cm （DK_*非対応）"
+          },
+          {
+            "name": "lock_version",
+            "type": "int",
+            "desc": "楽観ロックバージョン"
+          }
+        ],
+        "dk_star_gap": "腹囲・脈拍・体温・SpO2・頭囲・胸囲はDK_*に対応するパラメータが無い。スクリプト経由（本リポの extensions/clinical-tools の digikar.ts 参照）で取得する必要がある。",
+        "sample_response": "{\"vitals\":[{\"id\":0,\"patient_id\":0,\"measured_on\":\"2026-05-28\",\"systolic_blood_pressure\":200,\"diastolic_blood_pressure\":100,\"heart_rate\":30,\"body_temperature\":36.5,\"spo2\":98,\"weight\":100.0,\"bmi\":100.0,\"abdominal_circumference\":100.0,\"height\":100.0,\"head_circumference\":100.0,\"chest_circumference\":100.0,\"lock_version\":0}]}"
+      },
+      {
+        "category": "投薬履歴",
+        "endpoint": "/public_api/patients/{pid}/medication_history",
+        "method": "GET",
+        "envelope": "{ medication_histories: [...] }",
+        "fields": [
+          "drug_type (薬剤種別)",
+          "drugs (配列: 薬剤詳細)"
+        ],
+        "note": "DK_PATIENT_LATEST_MEDICATIONS (= 最新カルテの医薬品) と関連。複数受診回の集計"
+      },
+      {
+        "category": "保険",
+        "endpoint": "/public_api/patients/{pid}/health_insurances",
+        "method": "GET",
+        "envelope": "{ health_insurances: [...] }",
+        "fields": [
+          "id",
+          "code",
+          "label",
+          "long_label",
+          "orca_health_insurance_code",
+          "number",
+          "branch_number",
+          "insured_person_name",
+          "insured_person_type_code",
+          "provider_number",
+          "insurer_name",
+          "insurer_address",
+          "income_category",
+          "under75_advanced_elderly",
+          "payable_ratio",
+          "exemption_type",
+          "reduction_percentage",
+          "unknown_reason",
+          "insurance_type_clue",
+          "effective_from",
+          "effective_to",
+          "effective_from_label",
+          "effective_to_label",
+          "confirmed_date",
+          "issued_on",
+          "elderly_facility_type",
+          "in_elderly_facility_from_label",
+          "in_elderly_facility_to_label",
+          "business_name",
+          "business_address",
+          "key",
+          "deleted_at",
+          "created_at",
+          "effective",
+          "billable"
+        ],
+        "note": "DK_HEALTH_INSURANCE_* よりもフィールド数が多い。例: 保険者名(insurer_name)、長表示ラベル(long_label) は DK_* に無いがここから取れる"
+      },
+      {
+        "category": "公費",
+        "endpoint": "/public_api/patients/{pid}/public_expenses",
+        "method": "GET",
+        "envelope": "{ public_expenses: [...] }",
+        "note": "DK_PUBLIC_EXPENSE_{1,2,3}_* の元データ。3件以上の公費もここから取れる"
+      },
+      {
+        "category": "申し送り",
+        "endpoint": "/public_api/patients/{pid}/handover_notice",
+        "method": "GET",
+        "purpose": "事務／看護からの申し送りメモ"
+      },
+      {
+        "category": "当日カルテ本体",
+        "endpoint": "/public_api/patients/{pid}/kartes/daily/{yyyymmdd}",
+        "method": "GET",
+        "params": "include_reservations=true&renew_masters_for={yyyymmdd}&include_reference=true",
+        "envelope": "{ kartes: [{...}] }",
+        "karte_fields": [
+          "id",
+          "draft",
+          "approved",
+          "treatments[] (投薬・検査・診察・リハビリ等の処置/行為)",
+          "one_package",
+          "for_reference",
+          "patient_visit (受付情報、ステータス、ラベル、予約)",
+          "public_expenses",
+          "health_insurance",
+          "karte_version_id",
+          "overtime_category",
+          "diagnostic_impression.{description, description_escaped} (S/O/A/Pカルテ本文)",
+          "insurance_display_label",
+          "insurance_combination_id",
+          "karte_schemas[] (シェーマ画像・図)",
+          "karte_karte_body_images[]",
+          "claim_type_key",
+          "other_medical_care_system",
+          "electronic_prescription_issued"
+        ],
+        "treatment_fields": [
+          "items[]",
+          "amount",
+          "treatment_type",
+          "learned_item_set",
+          "medication_usage",
+          "prescription_type",
+          "temporary_medication"
+        ],
+        "treatment_types_observed": [
+          "投薬",
+          "検査",
+          "診察",
+          "リハビリ"
+        ],
+        "patient_visit_fields": [
+          "id",
+          "sort_order",
+          "patient_visit_status",
+          "comment",
+          "accepted_at",
+          "previously_visited_at",
+          "orca_patient_visit_id",
+          "patient_id",
+          "insurance_combination_id",
+          "lock_version",
+          "for_reference",
+          "reservation_time_set",
+          "reservation_date",
+          "patient_visit_labels[]",
+          "electronic_prescription",
+          "past_prescription_app"
+        ]
+      },
+      {
+        "category": "受診履歴サマリ",
+        "endpoint": "/public_api/patients/{pid}/medical_histories/daily_summaries?keyword=",
+        "method": "GET",
+        "envelope": "{ daily_treatment_summaries: [{date, first_visit, treatment_types, keyword_matched_karte_ids}] }",
+        "note": "受診日のリスト。keyword でカルテ本文検索ヒットを返す"
+      },
+      {
+        "category": "定期処方候補",
+        "endpoint": "/public_api/patients/{pid}/periodic_treatments/suggestions/{yyyymmdd}",
+        "method": "GET",
+        "purpose": "次回反映候補（前回処方からの継続候補）"
+      },
+      {
+        "category": "受診時年齢",
+        "endpoint": "/public_api/patient_visits/{visit_id}/age",
+        "method": "GET"
+      },
+      {
+        "category": "カルテ閲覧監査",
+        "endpoint": "/public_api/patients/{pid}/audits/karte",
+        "method": "POST",
+        "purpose": "カルテ閲覧ログの書き込み（読取APIではない）"
+      },
+      {
+        "category": "Doリスト",
+        "endpoint": "/public_api/do_list/recommendations?keyword=&kl=0&ns=0&page_no=1&treatment_type=medical_act",
+        "method": "POST",
+        "purpose": "処方・検査・診察セットのレコメンド"
+      },
+      {
+        "category": "ラベルマスタ",
+        "endpoint": "/public_api/master_labelings",
+        "method": "GET",
+        "purpose": "院内で使う受付ラベル等のマスタ"
+      },
+      {
+        "category": "医療機関情報",
+        "endpoint": "/public_api/current_medical_institution/reception_counts",
+        "method": "GET",
+        "purpose": "受付カウント（DK_INSTITUTION_* と関連）"
+      },
+      {
+        "category": "ログインユーザー",
+        "endpoint": "/public_api/login_user/auxiliary",
+        "method": "GET",
+        "purpose": "現在ログイン中の医師・スタッフ情報（DK_DOCTOR_FULL_NAME と関連）"
+      },
+      {
+        "category": "認証連携",
+        "endpoint": "/public_api/tokens/digisma",
+        "method": "POST",
+        "purpose": "デジスマ用JWT発行"
+      },
+      {
+        "category": "認証",
+        "endpoint": "/public_api/jwt",
+        "method": "POST",
+        "purpose": "汎用JWT発行"
+      },
+      {
+        "category": "コメントマスタ",
+        "endpoint": "/public_api/karte_comment_masters/record_generic_name",
+        "method": "GET"
+      },
+      {
+        "category": "会計（rece_accounts）★金額本体",
+        "endpoint": "/api/patient_visits/{visit_id}/rece_accounts/new",
+        "method": "GET",
+        "host": "https://digikar.jp",
+        "envelope": "（トップレベルがフラットなオブジェクト。エンベロープなし）",
+        "purpose": "個別visitの会計試算（点数・円・患者自己負担金・自費・繰越・請求額・入金額・調整金・カルテ版別bills）",
+        "status": "実機観測済（2026-05-13、visit_id=<example>）",
+        "auth": "Cookie + X-XSRF-TOKEN",
+        "key_fields": [
+          "total_treatments_points (点)",
+          "total_treatments_yen (円)",
+          "total_patient_burden_yen (★患者自己負担金 円)",
+          "total_self_pay_yen (自費 円)",
+          "carried_over_yen (繰越 円)",
+          "total_charge_yen (請求額 円)",
+          "account.{id, paid_yen, adjustment_yen, charge_yen, ignore_difference, calculated_at, bills[]}",
+          "bills[].{karte_version_id, patient_burden_yen, self_pay_yen, treatments_points, ...}"
+        ],
+        "note": "詳細は self_pay_amount_extraction.methods[0] (rece_accounts_new_api) を参照。"
+      },
+      {
+        "category": "自己負担金（レセ）",
+        "endpoint": "/public_api/patients/{pid}/patient_rece_partial_burden_infos",
+        "method": "GET",
+        "envelope": "{ patient_rece_partial_burden_infos: [] }",
+        "purpose": "レセプト『一部負担金』情報",
+        "status": "実機観測済（2026-05-13、観測患者では空配列）",
+        "source": "実機fetch（patient_id=<example>）",
+        "note": "観測した患者では空配列。データ登録条件が不明（高額療養費等の特定条件下のみ記載か）。/api/patient_visits/{visit_id}/rece_accounts/new が円単位を直接返すため、こちらの優先度は下がった。"
+      },
+      {
+        "category": "レセ特記事項",
+        "endpoint": "/public_api/patients/{pid}/patient_rece_special_notes",
+        "method": "GET",
+        "envelope": "{ patient_rece_special_notes: [] }",
+        "purpose": "レセプト特記事項",
+        "status": "実機観測済（2026-05-13、観測患者では空配列）",
+        "source": "実機fetch（patient_id=<example>）"
+      },
+      {
+        "category": "レセ定期記載",
+        "endpoint": "/public_api/patients/{pid}/patient_periodic_recept_notes",
+        "method": "GET",
+        "envelope": "{ patient_periodic_recept_notes: [] }",
+        "purpose": "レセプトに定期的に記載する事項",
+        "status": "実機観測済（2026-05-13、観測患者では空配列）",
+        "source": "実機fetch（patient_id=<example>）"
+      },
+      {
+        "category": "公費請求備考",
+        "endpoint": "/public_api/patients/{pid}/patient_welfare_claim_notes",
+        "method": "GET",
+        "envelope": "{ patient_welfare_claim_notes: [] }",
+        "purpose": "公費請求関連備考",
+        "status": "実機観測済（2026-05-13、観測患者では空配列）",
+        "source": "実機fetch（patient_id=<example>）"
+      },
+      {
+        "category": "傷病名詳細",
+        "endpoint": "/public_api/patients/{pid}/patient_disease_details",
+        "method": "GET",
+        "envelope": "{ patient_disease_details: [] }",
+        "purpose": "傷病名詳細情報",
+        "status": "実機観測済（2026-05-13、観測患者では空配列）",
+        "source": "実機fetch（patient_id=<example>）"
+      },
+      {
+        "category": "会計同伴(visit周辺)",
+        "endpoint": "/api/patient_visits/{visit_id}/exist_same_profile_visits",
+        "method": "GET",
+        "host": "https://digikar.jp",
+        "purpose": "同一プロファイルのvisitが存在するかチェック（会計モーダル付随）",
+        "status": "実機観測済（2026-05-13）"
+      },
+      {
+        "category": "会計同伴(デジスマ照合)",
+        "endpoint": "/api/patient_visits/{visit_id}/digisma_search_visit",
+        "method": "GET",
+        "host": "https://digikar.jp",
+        "purpose": "対応するデジスマ予約/Visitの照合（会計モーダル付随）",
+        "status": "実機観測済（2026-05-13）",
+        "note": "会計モーダル下部の『デジスマでチェックインした患者ではありません』表示の判定に使用"
+      },
+      {
+        "category": "保険資格(オン資)警告",
+        "endpoint": "/public_api/medical_qualification_check_result/{pid}/warnings?patient_visit_id={visit_id}",
+        "method": "GET",
+        "purpose": "オンライン資格確認の結果警告（会計モーダル『内容確認』バッジ）",
+        "status": "実機観測済（2026-05-13）"
+      },
+      {
+        "category": "会計同伴(帳票選択)",
+        "endpoint": "/api/report_selection",
+        "method": "GET",
+        "host": "https://digikar.jp",
+        "purpose": "会計モーダル下部の領収書/明細書/処方箋等のチェックボックス初期値",
+        "status": "実機観測済（2026-05-13）"
+      },
+      {
+        "category": "オンライン資格確認",
+        "endpoint": "/public_api/patients/{pid}/onshi/recept_history",
+        "method": "GET",
+        "envelope": "{ recept_history: [...] }",
+        "purpose": "オンライン資格確認で取得したレセプト履歴",
+        "source": "<内部APIリファレンス>（実機観測済）"
+      },
+      {
+        "category": "保険(日付指定)",
+        "endpoint": "/public_api/patients/{pid}/health_insurances/?target_date={YYYYMMDD}",
+        "method": "GET",
+        "purpose": "特定日付時点で有効な保険情報",
+        "status": "未実機観測",
+        "source": "<内部APIリファレンス> にURL存在のみ記載"
+      },
+      {
+        "category": "月計表PDF",
+        "endpoint": "/api/rece/monthly_summary?job_id={uuid}",
+        "method": "GET",
+        "host": "https://digikar.jp",
+        "response_type": "PDF",
+        "purpose": "月計表PDF（日別の医療収益/自費/患者請求額/入金額/調整金額）",
+        "auth": "Cookie + X-XSRF-TOKEN",
+        "note": "PDFカラム = 日付/曜日/初診件数/再診件数/合計件数/点数/医療収益/自費金額/患者請求額/入金額/調整金額。日次集計のみで患者個別行はない。（参考: クライアントでPDFパースして外部DBに送るパターンがある）。",
+        "related_implementation": "<内部ミラーDB処理>、<内部運用設計メモ>"
+      },
+      {
+        "category": "医療従事者(レセ)",
+        "endpoint": "/public_api/patients/{pid}/other_medical_care_systems",
+        "method": "GET",
+        "status": "未実機観測",
+        "source": "<内部APIリファレンス> にURL存在のみ記載"
+      }
+    ],
+    "digisma_endpoints": [
+      {
+        "auth": "Authorization: Bearer <JWT> （/public_api/tokens/digisma で発行）",
+        "base": "https://api.console.digikar-smart.jp/v1/",
+        "endpoints": [
+          {
+            "endpoint": "/v1/institution/patients?query=&limit=&additionalFields=",
+            "method": "GET",
+            "purpose": "患者検索（フリーテキスト）"
+          },
+          {
+            "endpoint": "/v1/institution/visits/search",
+            "method": "POST",
+            "body": "{patientIds:[uuid], sort:'Date', order:'Desc', limit:N}",
+            "purpose": "Visit検索",
+            "fields": [
+              "id",
+              "state (Reserved/CheckedIn等)",
+              "date",
+              "patient.{id, number, name, birthday, phoneNumber, sex}",
+              "reservation.{startAt, endAt, slotStartAt, slotEndAt}（ISO8601 with TZ）"
+            ],
+            "note": "patient.number = デジカル患者番号 = 外部ミラーDB上の orca_patient_id"
+          },
+          {
+            "endpoint": "/v1/institution/visits/{visit_uuid}",
+            "method": "GET",
+            "purpose": "Visit詳細"
+          },
+          {
+            "endpoint": "/v1/institution/patients/{patient_uuid}/configs",
+            "method": "GET",
+            "purpose": "患者設定"
+          },
+          {
+            "endpoint": "/v1/institution/patient_summaries?queryString=&startDate={YYYY-MM-DD}&endDate={YYYY-MM-DD}&sort=CurrentVisitCount&order=Desc&offset={n}&limit={n}",
+            "method": "GET",
+            "purpose": "患者別サマリー（『支払総額』画面が使用）",
+            "status": "URLのみ確認・レスポンス形状未取得",
+            "source": "<内部APIリファレンス>（コンソール画面ネットワーク観測）",
+            "note": "患者別の累計支払額が取れる可能性あり。実機要確認。"
+          },
+          {
+            "endpoint": "/v1/institution/payments/monthly_summary",
+            "method": "GET",
+            "purpose": "月次会計サマリー（キャッシュレス決済額）",
+            "status": "URLのみ確認・レスポンス形状未取得",
+            "source": "<内部APIリファレンス> / <内部運用設計メモ>",
+            "note": "『月計表入金額 − デジスマ決済額 = 窓口（現金）』の逆算用に将来候補。現状未使用（デジスマ決済利用ほぼ無し）。"
+          },
+          {
+            "endpoint": "/v1/institution/visits/payments/unpaid_count",
+            "method": "GET",
+            "purpose": "未収件数",
+            "status": "URLのみ確認・レスポンス形状未取得",
+            "source": "<内部APIリファレンス>"
+          },
+          {
+            "endpoint": "/v1/institution/payouts",
+            "method": "GET",
+            "purpose": "振込履歴（デジスマ→クリニック）",
+            "status": "URLのみ確認・レスポンス形状未取得",
+            "source": "<内部APIリファレンス>"
+          }
+        ],
+        "note": "詳細は <内部メモ> / <内部APIリファレンス>"
+      }
+    ]
+  },
+  "self_pay_amount_extraction": {
+    "description": "患者の自己負担額（円単位）を取得するための手段集約。2026-05-13実機調査でデジカル内部API `/api/patient_visits/{visit_id}/rece_accounts/new` が円単位の自己負担金を直接返すことを特定。",
+    "extracted_at": "2026-05-13",
+    "summary": "**個別visitの円単位を直接取れる正規ルート**: `GET /api/patient_visits/{visit_id}/rece_accounts/new`（デジカル内部、`/public_api/` ではなく `/api/` 配下）。会計画面が開かれる際に呼ばれており、レスポンスに total_patient_burden_yen など円単位フィールドを含む。従来のDOMスクレイピング(`digikar_getSelfPayAmount`)はこれで置換可能。",
+    "methods": [
+      {
+        "method_id": "rece_accounts_new_api",
+        "type": "デジカル内部API（`/api/` 配下・実機特定）",
+        "granularity": "個別visit（リアルタイム）",
+        "status": "実機観測済（2026-05-13、患者ID <example> / visit <example> で確認）",
+        "endpoint": "/api/patient_visits/{visit_id}/rece_accounts/new",
+        "method": "GET",
+        "host": "https://digikar.jp",
+        "auth": "Cookie + X-XSRF-TOKEN（/public_api/ と同じ）",
+        "response_top_fields": {
+          "total_treatments_points": "診療報酬合計（点）",
+          "total_treatments_yen": "診療報酬合計（円）= 点数×10",
+          "total_patient_burden_yen": "①患者自己負担金（円）★メイン値",
+          "total_self_pay_yen": "②自費分（円）",
+          "carried_over_yen": "③繰越分（円）",
+          "total_charge_yen": "請求額（①+②+③）（円）",
+          "total_treatments_yen_by_price": "金額算定（円）",
+          "total_treatments_yen_by_point": "点数算定（円）",
+          "total_meal_yen": "食事金額（円・入院用）",
+          "total_meal_burden_yen": "食事負担額（円）",
+          "total_meal_patient_burden_yen": "食事患者負担額（円）",
+          "inpatient_total_patient_burden_yen": "入院患者負担合計（円）"
+        },
+        "response_account_fields": {
+          "id": "会計レコードID（未保存ならnull）",
+          "paid_yen": "入金額（円）",
+          "adjustment_yen": "調整金（円）",
+          "charge_yen": "請求額（円）",
+          "ignore_difference": "差額を繰越さないフラグ",
+          "calculated_at": "計算時刻（ISO8601 +TZ）",
+          "inpatient_total_patient_burden_yen": "入院患者負担合計（重複）",
+          "bills": "カルテバージョン別内訳配列"
+        },
+        "response_bills_fields": [
+          "karte_version_id",
+          "patient_burden_yen (このカルテ版の患者負担円)",
+          "self_pay_yen (このカルテ版の自費円)",
+          "treatments_points (このカルテ版の点数)",
+          "selected_treatment_patient_burden_yen",
+          "selected_treatment_patient_burden_tax",
+          "includes_internal_prescription",
+          "includes_external_prescription",
+          "extra_data.{inclusion_treatments:[{inclusion_unit, inclusion_group_number}]}",
+          "treatments_yen_by_price",
+          "treatments_yen_by_point",
+          "total_treatments_fee_yen",
+          "meal_yen",
+          "meal_burden_yen",
+          "meal_patient_burden_yen"
+        ],
+        "example_observed": {
+          "context": "2026-05-13 / visit_id=<example> ",
+          "total_treatments_points": 314,
+          "total_treatments_yen": 3140,
+          "total_patient_burden_yen": 940,
+          "total_self_pay_yen": 0,
+          "total_charge_yen": 940,
+          "account.paid_yen": 940
+        },
+        "consumer_recommendation": "`digikar_getSelfPayAmount` 相当の処理（DOMスクレイピング）はこのAPI呼び出しに置換可能。visit_id は受付一覧 `/public_api/current_medical_institution/reception_list` から取得できる。",
+        "caveats": [
+          "URLが `/public_api/` ではなく `/api/` 配下。CORSや認証ヘッダ要件は同じだが、外部公開APIではなく内部APIである点に留意。",
+          "`/rece_accounts/new` は『新規会計の試算値』を返す（account.id=null の場合あり）。既に保存済み会計を取り出すには別エンドポイント（未確認: `/rece_accounts/{id}` または `/rece_accounts` index）の調査が必要。",
+          "会計画面を開いていない状態でも認証付きfetchで叩ける（バックグラウンド取得可能）。"
+        ]
+      },
+      {
+        "method_id": "dom_scraping_kaikei",
+        "type": "デジカル画面DOMスクレイピング（旧手段）",
+        "granularity": "個別visit（リアルタイム）",
+        "status": "実装済・運用中（rece_accounts_new_apiで置換予定）",
+        "implementation": "<拡張機能内部> 内 action='digikar_getSelfPayAmount'",
+        "how": "デジカル会計画面を開いた状態で、leaf要素テキストから『患者自己負担/自己負担金/窓口負担/患者負担』ラベルを検索し、同要素または兄弟要素の『N円』『¥N』表記から金額を抽出。保険番号など5桁以上の数字は誤検出回避のため0〜99999円のみ採用。",
+        "consumer": "決済システム側で確定金額として使用する（与信→キャプチャの典型フロー）",
+        "limitations": "会計画面を開く必要あり。複数候補ヒット時の優先順位が緩い（先頭採用）。"
+      },
+      {
+        "method_id": "monthly_summary_pdf",
+        "type": "デジカル月計表PDF",
+        "granularity": "日次集計（患者個別ではない）",
+        "status": "実装済・運用中",
+        "endpoint": "https://digikar.jp/api/rece/monthly_summary?job_id={uuid}",
+        "implementation": "<内部ミラーDB処理> （参考: クライアントでPDFパース）",
+        "columns": [
+          "日付",
+          "曜日",
+          "初診件数",
+          "再診件数",
+          "合計件数",
+          "点数",
+          "医療収益（総計額）",
+          "自費金額",
+          "患者請求額",
+          "入金額",
+          "調整金額"
+        ],
+        "caveats": "入金額は前日繰越・返金で日次マイナス値もある。患者個別行は無いため『誰がいくら払ったか』は別経路必要。"
+      },
+      {
+        "method_id": "patient_rece_partial_burden_infos",
+        "type": "デジカル `/public_api` 候補（未実機観測）",
+        "granularity": "推定: 患者×月別レセプト",
+        "status": "URL記載のみ・実機未観測（要調査）",
+        "endpoint": "/public_api/patients/{pid}/patient_rece_partial_burden_infos",
+        "source": "<内部APIリファレンス>",
+        "investigation_steps": [
+          "デジカルにログインしてDevToolsコンソールで以下を実行",
+          "  const m=location.pathname.match(/patients\\/(\\d+)/); const pid=m[1];",
+          "  const t=document.cookie.match(/XSRF-TOKEN=([^;]+)/)[1];",
+          "  fetch(`/public_api/patients/${pid}/patient_rece_partial_burden_infos`, {credentials:'include', headers:{'X-XSRF-TOKEN':decodeURIComponent(t)}}).then(r=>r.json()).then(console.log)",
+          "レスポンス形状を確認し、円単位の自己負担額フィールド有無を判定"
+        ]
+      },
+      {
+        "method_id": "digisma_patient_summaries",
+        "type": "デジスマ `/v1` 候補（未実機観測）",
+        "granularity": "推定: 患者別累計支払額（期間指定可）",
+        "status": "URL記載のみ・実機未観測（要調査）",
+        "endpoint": "/v1/institution/patient_summaries?queryString=&startDate={YYYY-MM-DD}&endDate={YYYY-MM-DD}&sort=CurrentVisitCount&order=Desc&offset={n}&limit={n}",
+        "source": "<内部APIリファレンス>（コンソール『支払総額』画面が使用）",
+        "investigation_steps": [
+          "デジスマコンソールで『支払総額』画面を開いてDevToolsのNetworkで /patient_summaries リクエスト/レスポンスを取得",
+          "Bearer単独で401になる場合はSPAヘッダを完全コピーして再試行"
+        ]
+      },
+      {
+        "method_id": "kartes_treatments_amount",
+        "type": "デジカル `/public_api/patients/{pid}/kartes/daily/{yyyymmdd}` の treatments[].amount",
+        "granularity": "処置別の点数",
+        "status": "実機観測済（ただし円ではなく点数）",
+        "note": "点数 × 10 × (1 - 負担割合) で理論計算は可能だが、丸め・公費調整・自費混在で実会計とは乖離するため、自己負担額の正規ソースには不向き。"
+      }
+    ],
+    "recommendation": "新規実装で個別visitの円単位を取りたい場合、まず method_id=patient_rece_partial_burden_infos と digisma_patient_summaries の実機調査を1回実施し、レスポンスに円単位フィールドがあれば優先採用。無ければ既存の dom_scraping_kaikei を継続。"
+  },
+  "dk_template_parameters_negative": {
+    "description": "実機ファズで「サーバーが認識しなかった」推測パラメータ一覧。フロント検証（DocTemplate-C6-kp--N.js）と実機ダウンロード両方で未置換を確認。今後の命名規則推測の参考。",
+    "verified_at": "2026-05-28",
+    "verified_with_patient_id": 0,
+    "method": "テスト雛形に推測パラメータを記載 → 患者Xでダウンロード → 元のキーがそのまま残ったものを未認識として記録",
+    "unrecognized_parameters": [
+      "DK_EXAMINATION_AST",
+      "DK_EXAMINATION_ALT",
+      "DK_EXAMINATION_GAMMA_GTP",
+      "DK_EXAMINATION_LDL",
+      "DK_EXAMINATION_HDL",
+      "DK_EXAMINATION_TG",
+      "DK_EXAMINATION_GLUCOSE",
+      "DK_EXAMINATION_HBA1C",
+      "DK_EXAMINATION_HEMOGLOBIN",
+      "DK_LAB_AST",
+      "DK_LAB_LDL",
+      "DK_LAB_HDL",
+      "DK_PATIENT_EXAMINATION_AST",
+      "DK_PATIENT_EXAMINATION_LDL",
+      "DK_PATIENT_LATEST_EXAMINATION_AST",
+      "DK_EXAMINATION_00810000",
+      "DK_EXAMINATION_MASTER_537",
+      "DK_VITAL_WAIST",
+      "DK_VITAL_TEMPERATURE",
+      "DK_VITAL_PULSE",
+      "DK_VITAL_SPO2",
+      "DK_EXAMINATION_URINE_GLUCOSE",
+      "DK_EXAMINATION_URINE_PROTEIN",
+      "DK_URINE_GLUCOSE",
+      "DK_URINE_PROTEIN",
+      "DK_PATIENT_SUMMARY",
+      "DK_SUMMARY",
+      "DK_PATIENT_MEMO",
+      "DK_PATIENT_NOTE",
+      "DK_PATIENT_ALLERGIES",
+      "DK_ALLERGIES",
+      "DK_PATIENT_ANAMNESES",
+      "DK_PATIENT_HISTORY"
+    ],
+    "conclusion": "個別検査値・腹囲・体温・脈拍・SpO2・尿検査・サマリー・メモ・アレルギー・既往歴に対応する DK_* は存在しない。検査値の個別取得には DK_PATIENT_EXAMINATION_RESULTS の一括テキストをExcel関数等でパースする必要がある。"
+  },
+  "dk_examination_results_format": {
+    "description": "DK_PATIENT_EXAMINATION_RESULTS が雛形ダウンロード時に展開する一括テキストの構造規則。患者Xの実機データで観測。",
+    "verified_at": "2026-05-28",
+    "verified_with_patient_id": 0,
+    "rules": {
+      "line_separator": "LF (\\n)",
+      "line_1": "検査日 (YYYY/M/D 形式、ゼロ埋めなし)",
+      "line_2_onwards": "1行=1検査項目",
+      "item_line_format": "{項目名}({単位}) [{異常フラグ} ]{値}",
+      "unit_brackets": "半角括弧 ( )",
+      "unit_content": "全角文字（例: ｍｇ／ｄＬ）",
+      "abnormality_flag": "H (基準範囲超) または L (基準範囲未満) を値の直前に半角スペース区切りで挿入。基準内なら無し",
+      "category_hierarchy": "カテゴリ親項目（例: 血液一般検査）は値なしの行。子項目は U+3000 (全角スペース) でインデント",
+      "value_extraction_rule": "行末の最終トークン（最後の半角スペース以降）が常に値",
+      "null_items_skipped": "欠損項目は出力に含まれない（行ごと省略）"
+    },
+    "sample_output": {
+      "raw": "2026/5/18\nＣＲＰ定量(ｍｇ／ｄＬ) H 4.45\n血液一般検査 \n　赤血球数(×10＾４/μL) 378\n　ヘモグロビン量(ｇ／ｄＬ) L 10.1\n血小板数(×10＾４/μL) 35.4",
+      "parsed": [
+        {
+          "date": "2026/5/18"
+        },
+        {
+          "name": "ＣＲＰ定量",
+          "unit": "ｍｇ／ｄＬ",
+          "flag": "H",
+          "value": "4.45"
+        },
+        {
+          "category_header": "血液一般検査"
+        },
+        {
+          "name": "赤血球数",
+          "unit": "×10＾４/μL",
+          "flag": null,
+          "value": "378",
+          "parent": "血液一般検査"
+        },
+        {
+          "name": "ヘモグロビン量",
+          "unit": "ｇ／ｄＬ",
+          "flag": "L",
+          "value": "10.1",
+          "parent": "血液一般検査"
+        },
+        {
+          "name": "血小板数",
+          "unit": "×10＾４/μL",
+          "flag": null,
+          "value": "35.4"
+        }
+      ]
+    },
+    "excel_extraction_formula": "TRIM(RIGHT(SUBSTITUTE(LEFT(MID(dump, SEARCH(\"項目名\", dump), 200), SEARCH(CHAR(10), MID(dump, SEARCH(\"項目名\", dump), 200))-1), \" \", REPT(\" \", 100)), 100))"
+  }
+}
