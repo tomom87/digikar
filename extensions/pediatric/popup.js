@@ -1,4 +1,4 @@
-import { detectBirthDateFromActiveTab } from './digikar.js';
+import { detectPatientFromActiveTab } from './digikar.js';
 import {
   loadDrugs,
   calcAllDoses,
@@ -46,14 +46,22 @@ async function onFetchKarte() {
   msg.className = 'msg';
   msg.textContent = '取得中...';
   try {
-    const r = await detectBirthDateFromActiveTab();
+    const r = await detectPatientFromActiveTab();
     if (!r.ok) {
       msg.textContent = r.error;
       msg.className = 'msg error';
       return;
     }
     document.getElementById('birth-date').value = r.birthDate;
-    msg.textContent = `取得: ${r.name || '患者'}（${r.birthDate}）`;
+    const parts = [`生年月日 ${r.birthDate}`];
+    if (r.weightKg != null) {
+      document.getElementById('weight').value = String(r.weightKg);
+      const dateLabel = r.vitalsDate ? `（測定 ${formatVitalsDate(r.vitalsDate)}）` : '';
+      parts.push(`体重 ${r.weightKg}kg${dateLabel}`);
+    } else {
+      parts.push('体重: バイタル未記録');
+    }
+    msg.textContent = `取得: ${r.name || '患者'} / ${parts.join(' / ')}`;
     msg.className = 'msg success';
     recalc();
   } catch (e) {
@@ -154,6 +162,12 @@ async function onCopyAll() {
   } catch (e) {
     // ignore
   }
+}
+
+function formatVitalsDate(d) {
+  // ISO 'YYYY-MM-DD' or 'YYYY-MM-DDTHH:mm:ss...' を 'YYYY/MM/DD' に整形
+  const m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[1]}/${m[2]}/${m[3]}` : String(d);
 }
 
 init();
