@@ -31,7 +31,8 @@ last_updated: 2026-05-29
 digikar/
 ├── extensions/          Chrome 拡張機能
 │   ├── reception/         受付ラベル印字 + バーコード受付
-│   └── clinical-tools/    小児・成人の用量カード + OpenEvidence
+│   ├── clinical-tools/    小児・成人の用量カード + OpenEvidence
+│   └── pediatric/         小児薬剤用量カード（単機能・ユーザー編集可能）
 │
 ├── templates/           デジカル文書雛形のスニペット集 (CSV)
 │
@@ -53,6 +54,13 @@ digikar/
 - **成人カード**: BMI / eGFR / Cockcroft-Gault 自動計算、循環器・高齢者・感染症・健診メンタル
 - **OpenEvidence**: 医学論文ベース臨床質問応答エンジンへのリンク
 
+### 👶 [extensions/pediatric/](./extensions/pediatric/)
+小児外来向けの薬剤用量カードに特化した単機能サイドパネル拡張。
+- **体重・年齢から処方文を自動生成**: 7薬剤を初期搭載（カロナール / アスベリン / ムコダイン / ミヤBM / ナウゼリン / ホクナリン / クレマスチン）
+- **薬剤を自由に追加・編集**: 設定画面で計算式・濃度・処方文テンプレートをカスタマイズ
+- **予防接種**: Know☆VPD! へのリンクのみ（スケジュール判定機能は持たない）
+- **ビルド不要**: バニラJS（フォルダをそのまま `chrome://extensions/` に読み込める）
+
 ### 📄 [templates/](./templates/)
 デジカル文書雛形に紐づく**自由記述欄スニペット集**の雛形CSV。
 - 文書雛形13件のメタデータ
@@ -73,6 +81,8 @@ digikar/
 
 ### 拡張機能を使う
 
+**reception / clinical-tools**（React + Vite ビルド必要）:
+
 ```bash
 cd extensions/reception      # または extensions/clinical-tools
 npm install
@@ -82,6 +92,10 @@ npm run build
 Chrome の `chrome://extensions/` で:
 1. デベロッパーモードをON
 2. 「パッケージ化されていない拡張機能を読み込む」→ `dist/` フォルダを選択
+
+**pediatric**（ビルド不要・バニラJS）:
+
+`chrome://extensions/` で「パッケージ化されていない拡張機能を読み込む」→ `extensions/pediatric/` をそのまま選択。
 
 詳細は各ディレクトリの README を参照。
 

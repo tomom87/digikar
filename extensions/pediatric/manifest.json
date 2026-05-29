@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "デジカル向け小児科診療サポート",
+  "version": "1.0.0",
+  "description": "デジカル（エムスリーデジカル）の患者カルテから生年月日を取得し、小児薬剤の体重・年齢別用量を計算。薬剤は設定画面から自由に追加・編集できます。",
+  "icons": {
+    "16": "icon16.png",
+    "32": "icon32.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "action": {
+    "default_title": "小児薬剤カード",
+    "default_icon": {
+      "16": "icon16.png",
+      "32": "icon32.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "popup.html"
+  },
+  "options_page": "options.html",
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "activeTab",
+    "tabs",
+    "storage",
+    "sidePanel",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://digikar.jp/*",
+    "https://*.digikar.jp/*",
+    "https://digikar.co.jp/*",
+    "https://*.digikar.co.jp/*"
+  ]
+}

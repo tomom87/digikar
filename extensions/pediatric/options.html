@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>小児薬剤カード - 設定</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <header class="page-header">
+    <h1>⚙ 薬剤設定</h1>
+    <div class="actions">
+      <button id="add-drug" class="primary">＋ 薬剤を追加</button>
+      <button id="reset" class="danger">初期値に戻す</button>
+    </div>
+  </header>
+
+  <div id="status" class="status hidden"></div>
+
+  <div class="intro">
+    薬剤を追加・編集・並べ替えできます。変更は自動保存され、サイドパネルに即反映されます。<br>
+    計算方式は <strong>体重比例</strong>（mg/kg → 製剤濃度で割って g 単位に切捨）と <strong>年齢テーブル</strong>（月齢範囲ごとに固定用量）の2種類。
+  </div>
+
+  <div id="drug-list"></div>
+
+  <template id="drug-template">
+    <div class="drug-editor">
+      <div class="drug-editor-header">
+        <input type="text" class="drug-name-input" placeholder="薬剤名（例: カロナール細粒20%）">
+        <label class="enabled-toggle">
+          <input type="checkbox" class="drug-enabled"> 表示
+        </label>
+        <button class="drug-up" title="上へ">↑</button>
+        <button class="drug-down" title="下へ">↓</button>
+        <button class="drug-delete danger-text" title="削除">🗑</button>
+      </div>
+
+      <div class="drug-editor-body">
+        <div class="field">
+          <label>計算方式</label>
+          <label class="inline"><input type="radio" class="mode-weight"> 体重比例</label>
+          <label class="inline"><input type="radio" class="mode-age"> 年齢テーブル</label>
+        </div>
+
+        <div class="weight-fields">
+          <div class="field-row">
+            <div class="field">
+              <label>用量 (mg/kg)</label>
+              <input type="number" class="w-mgPerKg" step="0.001">
+            </div>
+            <div class="field">
+              <label>当たり</label>
+              <select class="w-per">
+                <option value="dose">1回あたり</option>
+                <option value="day">1日あたり</option>
+              </select>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>製剤濃度 (mg/g)</label>
+              <input type="number" class="w-productMgPerG" step="1">
+              <div class="hint">例: カロナール細粒20% → 200 / ムコダインDS50% → 500 / アスベリン散10% → 100</div>
+            </div>
+            <div class="field">
+              <label>切り捨て単位 (g)</label>
+              <input type="number" class="w-roundUnit" step="0.01">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>成人最大量 (mg, 任意)</label>
+              <input type="number" class="w-maxDoseAdultMg" step="1" placeholder="未設定なら空欄">
+            </div>
+            <div class="field">
+              <label>最大量基準</label>
+              <select class="w-maxDoseAdultPer">
+                <option value="dose">1回あたり</option>
+                <option value="day">1日あたり</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="age-fields">
+          <div class="field">
+            <label>年齢→用量テーブル（月齢単位、上限を空欄にすると「以上」扱い）</label>
+            <table class="age-table">
+              <thead>
+                <tr>
+                  <th>開始月齢</th>
+                  <th>終了月齢</th>
+                  <th>用量表記</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody class="age-table-body"></tbody>
+            </table>
+            <button class="age-row-add">+ 行を追加</button>
+            <div class="hint">例: ホクナリン 6-35月齢→「0.5mg」 / 36-107月齢→「1mg」 / 108以上→「2mg」</div>
+          </div>
+          <div class="field">
+            <label>適応外メッセージ（範囲外の年齢で表示）</label>
+            <input type="text" class="age-unsuitable" placeholder="例: 適応外（6か月未満）">
+          </div>
+        </div>
+
+        <div class="field">
+          <label>処方文テンプレート（<code>{dose}</code> が計算後の用量に置換されます）</label>
+          <input type="text" class="template" placeholder="例: カロナール細粒20%　1回{dose}　頓用">
+        </div>
+
+        <div class="preview">
+          プレビュー（体重10kg / 36か月）: <span class="preview-text">---</span>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>小児薬剤カード</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>👶 小児薬剤カード</h1>
+    <button id="open-options" title="薬剤設定を開く" aria-label="設定">⚙</button>
+  </header>
+
+  <a class="vaccine-link" id="vaccine-link" href="https://www.know-vpd.jp/" target="_blank" rel="noopener">
+    💉 予防接種スケジュール（Know☆VPD!）を開く ↗
+  </a>
+
+  <div class="input-group">
+    <label for="birth-date">生年月日</label>
+    <div class="row">
+      <input type="date" id="birth-date">
+      <button id="fetch-karte" title="デジカルのカルテ画面から生年月日を取得">カルテから</button>
+    </div>
+    <div id="fetch-msg" class="msg hidden"></div>
+  </div>
+
+  <div id="age-display" class="age-box hidden"></div>
+
+  <div class="input-group">
+    <label for="weight">体重 (kg)</label>
+    <input type="number" id="weight" min="0.5" max="80" step="0.1" placeholder="例: 12.0" inputmode="decimal">
+  </div>
+
+  <div id="alerts"></div>
+
+  <div id="doses"></div>
+
+  <button id="copy-all" class="primary">全行をコピー</button>
+
+  <div class="note">
+    ※用量は参考値（最小値・0.05g単位切捨）。<br>
+    医師の最終判断によること。薬剤・用量は ⚙設定 から編集できます。
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
