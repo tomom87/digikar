@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8">
+  <title>AI Medical Scribe（院内版）</title>
+  <link rel="preconnect" href="https://generativelanguage.googleapis.com" crossorigin>
+  <link rel="dns-prefetch" href="https://generativelanguage.googleapis.com">
+  <link rel="stylesheet" href="popup.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+
+<body>
+  <div class="container">
+    <div class="header">
+      <h2>AI Scribe（院内版）</h2>
+      <div class="header-actions">
+        <button id="clear-history" class="icon-btn" title="履歴をクリア"><i class="fas fa-trash-can"></i></button>
+        <button id="open-options" class="icon-btn" title="設定"><i class="fas fa-cog"></i></button>
+      </div>
+    </div>
+
+    <div class="auto-hint">
+      <i class="fas fa-bolt"></i> <b>Ctrl+Shift+L</b> で録音の開始/停止。停止すると自動で解析し、カルテ本文をクリップボードにコピーします（カルテには <b>Ctrl+V</b> で貼り付け）。
+    </div>
+
+    <div class="controls">
+      <button id="start-btn" class="btn primary">
+        <i class="fas fa-microphone"></i> 録音開始
+      </button>
+      <button id="stop-btn" class="btn danger" disabled>
+        <i class="fas fa-stop"></i> 停止・解析
+      </button>
+    </div>
+
+    <div id="status-msg" class="status-msg">待機中</div>
+
+    <div id="mic-error-container" class="mic-error-container" style="display: none;">
+      <p><i class="fas fa-exclamation-triangle"></i> 自動録音にはマイクの許可が必要です。下のボタンで一度だけ許可してください。</p>
+      <button id="grant-mic-btn" class="btn primary sm">マイクを許可する</button>
+      <button id="open-settings-btn" class="btn sm">サイト設定を開く</button>
+    </div>
+
+    <div id="results-list" class="results-list">
+      <!-- .result-card が動的に追加されます -->
+    </div>
+  </div>
+
+  <template id="result-card-template">
+    <div class="result-card">
+      <div class="card-header">
+        <span class="card-time"></span>
+        <div class="card-actions">
+          <button class="card-btn copy-btn" title="コピー"><i class="fas fa-copy"></i></button>
+          <button class="card-btn delete-btn" title="削除"><i class="fas fa-xmark"></i></button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="card-warning" style="display:none;"><span class="card-warning-text"></span><button class="card-btn regen-btn" title="再生成"><i class="fas fa-rotate-right"></i> 再生成</button></div>
+        <div class="loading-spinner"><i class="fas fa-circle-notch fa-spin"></i> 解析中...</div>
+        <textarea class="result-text" readonly></textarea>
+      </div>
+    </div>
+  </template>
+  <script src="popup.js"></script>
+</body>
+
+</html>

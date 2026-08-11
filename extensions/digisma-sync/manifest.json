@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "Digikar Digisma Sync",
+  "version": "1.0.0",
+  "description": "Supabaseとデジカル/デジスマ間の患者ID突合と予約同期（日次バッチ用）",
+  "side_panel": {
+    "default_path": "src/popup.html"
+  },
+  "background": {
+    "service_worker": "src/background.ts",
+    "type": "module"
+  },
+  "permissions": [
+    "activeTab",
+    "tabs",
+    "storage",
+    "sidePanel",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://digikar.jp/*",
+    "https://*.digikar.jp/*",
+    "https://digikar.co.jp/*",
+    "https://*.digikar.co.jp/*",
+    "https://digikar-smart.jp/*",
+    "https://*.digikar-smart.jp/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.digikar-smart.jp/*"
+      ],
+      "js": [
+        "src/digisma-token-listener.ts"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8">
+  <title>AI Medical Scribe（院内版）設定</title>
+  <style>
+    body { font-family: sans-serif; padding: 20px; width: 420px; }
+    h1 { font-size: 18px; margin-bottom: 8px; }
+    h3 { margin-top: 24px; }
+    .form-group { margin-bottom: 15px; }
+    label { display: block; margin-bottom: 5px; font-weight: bold; }
+    input[type="text"], textarea, select { width: 100%; padding: 8px; box-sizing: border-box; }
+    textarea { height: 200px; font-family: monospace; }
+    button { padding: 10px 20px; background-color: #007bff; color: white; border: none; cursor: pointer; border-radius: 4px; margin-top: 10px; }
+    button:hover { background-color: #0056b3; }
+    #status { margin-top: 10px; color: green; font-weight: bold; }
+    .note { font-size: 12px; color: #555; margin-top: 8px; line-height: 1.6; }
+  </style>
+</head>
+
+<body>
+  <h1>AI Medical Scribe（院内版）設定</h1>
+  <p class="note">1日あたりの上限枠を確保するため、最大4つのAPIキーを登録できます（1キー1日20回まで）。</p>
+
+  <div class="form-group">
+    <label for="prompt">システムプロンプト (SOAP生成指示)</label>
+    <textarea id="prompt" placeholder="Geminiへの指示を入力してください"></textarea>
+  </div>
+
+  <div class="form-group">
+    <label for="history-retention-days">履歴の保持期間</label>
+    <select id="history-retention-days">
+      <option value="7">7日</option>
+      <option value="30" selected>30日</option>
+      <option value="90">90日</option>
+    </select>
+  </div>
+
+  <h3>APIキー設定</h3>
+  <div class="form-group">
+    <label for="key1">API Key 1 (Priority 1)</label>
+    <input type="text" id="key1" placeholder="Enter API Key 1">
+  </div>
+  <div class="form-group">
+    <label for="key2">API Key 2 (Priority 2)</label>
+    <input type="text" id="key2" placeholder="Enter API Key 2">
+  </div>
+  <div class="form-group">
+    <label for="key3">API Key 3 (Priority 3)</label>
+    <input type="text" id="key3" placeholder="Enter API Key 3">
+  </div>
+  <div class="form-group">
+    <label for="key4">API Key 4 (Priority 4)</label>
+    <input type="text" id="key4" placeholder="Enter API Key 4">
+  </div>
+
+  <div class="note">
+    ※医療情報を入力する場合は、必ず Google AI Studio の従量課金（Pay-as-you-go）APIキー、または Vertex AI を使用してください（無料枠は学習に使われるため患者情報の入力は不可）。3省2ガイドラインに沿った運用は利用者の責任となります。
+  </div>
+
+  <button id="save">保存</button>
+  <div id="status"></div>
+
+  <div style="margin-top: 20px; padding-top: 15px; border-top: 1px solid #ddd;">
+    <p class="note">録音の開始/停止のショートカット（既定 Ctrl+Shift+L）を変更できます。</p>
+    <button id="open-shortcuts" style="background-color: #6c757d;">ショートカットキー設定を変更する</button>
+  </div>
+
+  <script src="options.js"></script>
+</body>
+
+</html>

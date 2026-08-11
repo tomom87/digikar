@@ -1,0 +1,70 @@
+{
+  "manifest_version": 3,
+  "name": "Digikar AI Medical Scribe",
+  "version": "1.0.0",
+  "description": "デジカル診察画面で自動録音→SOAP自動生成→クリップボードコピー。Ctrl+Sで停止・解析。Gemini利用。",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "storage",
+    "sidePanel",
+    "offscreen",
+    "clipboardWrite",
+    "tabs",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://generativelanguage.googleapis.com/*",
+    "https://digikar.jp/*",
+    "https://*.digikar.jp/*",
+    "https://digikar.co.jp/*",
+    "https://*.digikar.co.jp/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://digikar.jp/*",
+        "https://*.digikar.jp/*",
+        "https://digikar.co.jp/*",
+        "https://*.digikar.co.jp/*"
+      ],
+      "js": ["content-digikar.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "toggle-recording": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+L",
+        "mac": "Command+Shift+L"
+      },
+      "description": "録音の開始/停止を切り替える"
+    },
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+U",
+        "mac": "Command+Shift+U"
+      }
+    }
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": false
+  }
+}

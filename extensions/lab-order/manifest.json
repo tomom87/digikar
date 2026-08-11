@@ -1,0 +1,20 @@
+{
+    "manifest_version": 3,
+    "name": "Digikar Lab Order",
+    "version": "0.3.8",
+    "description": "ホットキー1発で『保存→検査依頼送信→ステータス検査中』を自動実行（検査オーダー／Stream Deck連携）",
+    "content_scripts": [
+        {
+            "matches": [
+                "https://digikar.jp/*",
+                "https://*.digikar.jp/*",
+                "https://digikar.co.jp/*",
+                "https://*.digikar.co.jp/*"
+            ],
+            "js": [
+                "content.js"
+            ],
+            "run_at": "document_idle"
+        }
+    ]
+}

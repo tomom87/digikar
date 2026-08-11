@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "Digikar Drug Safety",
+  "version": "0.1.0",
+  "description": "デジカル処方欄の薬剤から併用禁忌・特定疾患禁忌・食事相互作用をリアルタイム検出",
+  "permissions": [
+    "activeTab",
+    "cookies",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://digikar.jp/*",
+    "https://tomom87.github.io/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://digikar.jp/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "overlay.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

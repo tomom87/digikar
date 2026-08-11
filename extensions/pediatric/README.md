@@ -8,7 +8,7 @@
 
 1. Chrome → `chrome://extensions/` → 右上「デベロッパーモード」をON
 2. 「パッケージ化されていない拡張機能を読み込む」をクリック
-3. このフォルダ（`Pediatric/`）を選択
+3. このフォルダ（`extensions/pediatric/`）を選択
 
 ## 使い方
 
@@ -63,7 +63,7 @@
 ## ファイル構成
 
 ```
-Pediatric/
+pediatric/
 ├── manifest.json     拡張機能マニフェスト
 ├── background.js     サービスワーカー（サイドパネル開閉のみ）
 ├── popup.html/.css/.js   サイドパネル本体

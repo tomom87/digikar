@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Digikar Patient List Export",
+  "version": "1.0.0",
+  "description": "デジカル全患者を取得し、島津連携用CSV(患者ID,患者名)をローカルフォルダへ書き出す（Native Messaging経由）",
+  "permissions": [
+    "tabs",
+    "scripting",
+    "alarms",
+    "storage",
+    "nativeMessaging"
+  ],
+  "host_permissions": [
+    "https://digikar.jp/*",
+    "https://*.digikar.jp/*",
+    "https://digikar.co.jp/*",
+    "https://*.digikar.co.jp/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "島津CSV出力"
+  }
+}

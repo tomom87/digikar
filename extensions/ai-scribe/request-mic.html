@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>マイクの許可 — AI Medical Scribe（院内版）</title>
+  <style>
+    :root { color-scheme: light; }
+    body {
+      font-family: -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+      background: #f5f7fa; color: #2c3e50; margin: 0;
+      display: flex; min-height: 100vh; align-items: center; justify-content: center;
+    }
+    .card {
+      background: #fff; max-width: 480px; width: calc(100% - 40px);
+      padding: 28px 32px; border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.08);
+    }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    .sub { color: #7f8c8d; font-size: 13px; margin: 0 0 20px; }
+    #msg { font-size: 15px; line-height: 1.7; margin: 16px 0; min-height: 1.7em; }
+    #msg.ok { color: #27ae60; font-weight: bold; }
+    #msg.err { color: #e74c3c; }
+    button {
+      padding: 11px 22px; border: none; border-radius: 6px; cursor: pointer;
+      font-size: 14px; background: #3498db; color: #fff;
+    }
+    button:hover { background: #2980b9; }
+    button:disabled { background: #b0bec5; cursor: default; }
+    .hint {
+      display: none; margin-top: 20px; padding: 14px 16px; background: #fff8e1;
+      border: 1px solid #ffe0a3; border-radius: 8px; font-size: 13px; line-height: 1.7; color: #6d4c00;
+    }
+    .hint b { color: #4e3600; }
+    .foot { margin-top: 18px; font-size: 12px; color: #95a5a6; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>マイクの許可（初回のみ）</h1>
+    <p class="sub">診察音声の自動録音のために、拡張機能にマイクの使用を一度だけ許可します。</p>
+    <p id="msg">マイクへのアクセスを確認しています…</p>
+    <button id="grant" disabled>マイクを許可する</button>
+
+    <div id="hint" class="hint">
+      <p style="margin:0 0 8px"><b>許可できないときのチェック</b></p>
+      アドレスバー右側のカメラ/マイクのアイコン、または「サイト情報」からマイクを「許可」にしてください。<br>
+      それでも通らない場合は Windows の
+      <b>設定 → プライバシーとセキュリティ → マイク</b> で、
+      「マイクへのアクセス」と「<b>デスクトップ アプリがマイクにアクセスできるようにする</b>」がオンかを確認してください（ここがオフだと Chrome 自体がマイクを使えません）。
+    </div>
+
+    <p class="foot">許可が完了すると、このタブは自動的に閉じます。以後はサイドパネルを開かなくても自動録音が使えます。</p>
+  </div>
+  <script src="request-mic.js"></script>
+</body>
+</html>

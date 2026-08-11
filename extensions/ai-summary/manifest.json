@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "Digikar AI Summary",
+  "version": "1.0.0",
+  "description": "エムスリーデジカルの当日カルテからAI要約を生成しサマリーに登録する",
+  "permissions": [
+    "activeTab",
+    "cookies"
+  ],
+  "host_permissions": [
+    "https://digikar.jp/*",
+    "http://localhost:1234/*",
+    "http://127.0.0.1:1234/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://digikar.jp/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "style.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "icons": {
+    "48": "icon48.png",
+    "128": "icon128.png"
+  }
+}

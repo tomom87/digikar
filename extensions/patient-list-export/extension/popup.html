@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      body { font-family: "Segoe UI", "Meiryo", sans-serif; width: 320px; margin: 0; padding: 14px; }
+      h1 { font-size: 15px; margin: 0 0 10px; }
+      button {
+        width: 100%; padding: 10px; font-size: 14px; cursor: pointer;
+        background: #1565c0; color: #fff; border: none; border-radius: 6px;
+      }
+      button:disabled { background: #90a4ae; cursor: default; }
+      .status { margin-top: 12px; font-size: 12px; line-height: 1.5; white-space: pre-wrap; }
+      .ok { color: #1b5e20; }
+      .err { color: #b71c1c; }
+      .muted { color: #607d8b; }
+      hr { border: none; border-top: 1px solid #e0e0e0; margin: 12px 0; }
+    </style>
+  </head>
+  <body>
+    <h1>島津 患者リスト出力</h1>
+    <button id="run">今すぐ出力</button>
+    <div id="status" class="status muted">デジカルにログインしたタブを開いてから実行してください。</div>
+    <hr />
+    <div id="last" class="status muted"></div>
+    <script src="popup.js"></script>
+  </body>
+</html>
