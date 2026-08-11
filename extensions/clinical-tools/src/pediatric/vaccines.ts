@@ -34,7 +34,7 @@ export type Vaccine = {
 const SUBSIDY_OTAFUKU: Subsidy = {
   available: true,
   label: '助成あり 4,000円',
-  source: 'https://www.city.adachi.tokyo.jp/hoken/otafuku.html',
+  source: 'https://www.city.example.lg.jp/', // ★自治体の助成ページURLに置き換える
   eligible: (birthDate, today) => {
     const birth = parseBirth(birthDate);
     if (!birth) return { status: 'ineligible', reason: '生年月日未入力' };
@@ -63,7 +63,7 @@ function inInfluPeriod(today: Date): boolean {
 const SUBSIDY_INFLU_INACT: Subsidy = {
   available: true,
   label: '助成あり 3,000円/回',
-  source: 'https://www.city.adachi.tokyo.jp/hoken/kodomo-influenza.html',
+  source: 'https://www.city.example.lg.jp/', // ★自治体の助成ページURLに置き換える
   eligible: (birthDate, today) => {
     const ageMonths = calcAgeMonths(birthDate, today);
     if (ageMonths == null) return { status: 'ineligible', reason: '生年月日未入力' };

@@ -50,7 +50,7 @@ const MILESTONES: Milestone[] = [
   { vaccineName: 'HPV', doseLabel: '3回目', atMonthMin: 132, atMonthMax: 192, category: 'routine' },
 
   // 任意
-  { vaccineName: 'おたふくかぜ', doseLabel: '1回目', atMonthMin: 12, atMonthMax: 23, category: 'voluntary', note: '1歳〜2歳（自治体助成あり）' },
+  { vaccineName: 'おたふくかぜ', doseLabel: '1回目', atMonthMin: 12, atMonthMax: 23, category: 'voluntary', note: '〇〇区助成4,000円（1歳〜2歳）' },
   { vaccineName: 'おたふくかぜ', doseLabel: '2回目', atMonthMin: 60, atMonthMax: 83, category: 'voluntary', note: '年長相当' },
   { vaccineName: '三種混合（DPT）追加', doseLabel: '', atMonthMin: 60, atMonthMax: 83, category: 'voluntary', note: '就学前、任意' },
   { vaccineName: '髄膜炎菌', doseLabel: '', atMonthMin: 24, atMonthMax: 240, category: 'voluntary', note: '2歳以上、任意' },
@@ -67,18 +67,18 @@ function influRecommendations(ageMonths: number, today: Date): string[] {
     if (inSeason) {
       out.push(
         ageMonths < 156 // 13歳未満（およそ156か月）
-          ? '・インフルエンザ（不活化）：6か月〜12歳は2回、13歳以上は1回'
-          : '・インフルエンザ（不活化）：1回',
+          ? '・インフルエンザ（不活化）：6か月〜12歳は2回、13歳以上は1回（〇〇区助成3,000円/回・10/1〜1/31）'
+          : '・インフルエンザ（不活化）：1回（〇〇区助成3,000円/回・10/1〜1/31）',
       );
     } else if (approachingSeason) {
-      out.push('・インフルエンザ（不活化）：10月開始予定');
+      out.push('・インフルエンザ（不活化）：10月開始予定（〇〇区助成3,000円/回・10/1〜1/31）');
     }
   }
   if (ageMonths >= 24) {
     if (inSeason) {
-      out.push('・インフルエンザ（フルミスト経鼻生）：1回');
+      out.push('・インフルエンザ（フルミスト経鼻生）：1回（〇〇区助成6,000円/回・10/1〜1/31）');
     } else if (approachingSeason) {
-      out.push('・インフルエンザ（フルミスト経鼻生）：10月開始予定');
+      out.push('・インフルエンザ（フルミスト経鼻生）：10月開始予定（〇〇区助成6,000円/回）');
     }
   }
   return out;

@@ -12,15 +12,6 @@ dist
 dist-ssr
 *.local
 
-# Secrets
-.env
-.env.*
-!.env.example
-
-# Build artifacts
-*.zip
-vite.config.ts.timestamp-*.mjs
-
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

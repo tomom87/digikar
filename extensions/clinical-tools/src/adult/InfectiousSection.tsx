@@ -3,12 +3,14 @@ import type { CommonInput } from './types';
 import type { Derived } from './calc';
 import { num } from './calc';
 import { CheckRow, LikertRow, RadioGroup, ScoreCard } from './ui';
+import { CpapReceptCard } from './CpapReceptCard';
 
 type Props = { c: CommonInput; d: Derived };
 
 export function InfectiousSection({ c, d }: Props) {
   return (
     <div>
+      <CpapReceptCard />
       <ADrop c={c} />
       <QSofa c={c} />
       <Curb65 c={c} />
