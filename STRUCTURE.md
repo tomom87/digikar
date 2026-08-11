@@ -1,7 +1,7 @@
 ---
 title: Repository Structure & Placement Rules
 audience: AI agents (Claude / Cursor / Copilot) + human contributors
-last_updated: 2026-05-29
+last_updated: 2026-08-11
 ---
 
 # Repository Structure & Placement Rules
@@ -16,15 +16,19 @@ AI エージェント（Claude / Cursor / Copilot 等）も人間も、このル
 ```
 digikar/
 ├── extensions/       Chrome 拡張機能（ブラウザ上で動くアクティブなコード）
+├── apps/             Chrome 拡張以外のアプリ（Google Apps Script 等、別環境で動くもの）
+├── scripts/          単発実行の CLI スクリプト（Python 等）
 ├── templates/        ファイル雛形（人間がコピペ or デジカルにアップロードする静的データ）
 └── docs/             リファレンス・仕様書（コードを書かずに参照するだけのもの）
 ```
 
-**判定基準**:
+**判定基準**（上から順に当てはめる）:
 
 | 質問 | YES | NO |
 |---|---|---|
-| ブラウザでJSが動いて何かをする？ | → `extensions/` | 次へ |
+| Chrome のブラウザ上でJSが動いて何かをする？ | → `extensions/` | 次へ |
+| Google Apps Script / サーバ など**別環境で常駐して動く**アプリ？ | → `apps/` | 次へ |
+| 手元で**単発実行**する CLI スクリプト？ | → `scripts/` | 次へ |
 | デジカル管理画面にアップロードするファイル？ or 人間がコピペするスニペット？ | → `templates/` | 次へ |
 | 読むだけのドキュメント（仕様書・APIリスト）？ | → `docs/` | 配置検討（下記） |
 
@@ -34,9 +38,9 @@ digikar/
 
 ```
 extensions/
-├── reception/        受付スタッフ向けの拡張（ラベル印字・バーコード受付など）
-├── clinical-tools/   医師向けの診療補助（用量計算・ワクチン推奨など）
-└── <新規>/           上記2つに収まらない独立した拡張機能
+├── reception/        受付スタッフ向けの多機能拡張（ラベル印字・バーコード受付・FAX未送信アラート）
+├── clinical-tools/   医師向けの多機能診療補助（病名自動付与・用量/スコアカード・CPAPレセコメ）
+└── <単機能拡張>/     上記2つに収まらない独立した拡張機能（他10件）
 ```
 
 **判定基準**:
@@ -45,6 +49,8 @@ extensions/
 - **医師が診察中に使う機能** → `extensions/clinical-tools/` に追加（例: 計算ツール・ガイドライン参照）
 - **どちらでもない独立した拡張** → `extensions/<新規名>/` に新規ディレクトリ
   - 例: `extensions/pediatric/` のように単機能・別ターゲットなら独立 OK
+  - 既存の単機能拡張: `pediatric` `digisma-sync` `barcode-reception` `lab-order` `ai-summary`
+    `ai-scribe` `ai-scribe-standalone` `ddx-assistant` `drug-safety` `patient-list-export`
   - **新規ディレクトリ作成時の必須ファイル**:
     - `manifest.json` — Chrome 拡張マニフェスト（名前は `Digikar <Purpose>` 形式）
     - `README.md` — 機能・権限・依存API・セットアップ手順
@@ -61,6 +67,57 @@ extensions/<name>/
 ```
 
 ビルド不要のバニラJS拡張は `package.json` / `src/` の代わりにルート直下に `manifest.json` + `*.js` を置く形でも可。
+
+---
+
+## 2-A. `apps/` の配置ルール
+
+Chrome 拡張ではない、**別環境にデプロイして動かすアプリ**を置く。
+
+```
+apps/
+├── gas-documents/    Google Apps Script の文書作成アプリ群（書類ごとにサブディレクトリ）
+├── inventory/        医薬品在庫管理（GAS + 単一HTML）
+└── <新規>/           上記に収まらない独立アプリ
+```
+
+**判定基準**:
+
+- **公的様式・診療文書の作成アプリ** → `apps/gas-documents/<書類名-kebab>/` に新規ディレクトリ
+- **それ以外の独立アプリ** → `apps/<用途>/`
+- **必須ファイル**: `README.md`（`## 機能` / `## 構成` / `## セットアップ` / `## 依存` / `## 免責`）
+
+**禁止事項**:
+
+- デプロイ済み GAS の **Web アプリ URL（`https://script.google.com/macros/s/...`）を実値でコミットしない** → `REPLACE_ME`
+- スプレッドシート ID / Drive フォルダ ID を実値でコミットしない
+- API キーはコードに書かず、GAS のスクリプトプロパティか共有 Config シート経由にする
+
+---
+
+## 2-B. `scripts/` の配置ルール
+
+**手元で単発実行する CLI スクリプト**を置く。
+
+```
+scripts/
+├── rezept-check/         レセプト点検（Python）
+├── drug-indication-db/   薬剤適応病名DB構築（Python）
+└── <新規>/               新規スクリプト群
+```
+
+**判定基準**:
+
+- 1つの目的につき1ディレクトリ。`README.md` に `## 機能` / `## 入力データ` / `## 使い方` / `## ファイル構成` / `## 免責`
+- 依存があれば `requirements.txt` を同ディレクトリに置く
+
+**禁止事項**（`scripts/` は入力が実データになりがちなので特に厳格に）:
+
+- **入力データ本体をコミットしない**。レセ電（`*.UKE` `*.HEN` `*.SAH`）、EF/K ファイル、
+  増減点連絡書、突合点検結果連絡書、月計表 — いずれも患者個人情報を含むので `.gitignore` する
+- **ルール定義ファイルに実例を書くときは、患者氏名・カルテ番号を必ず伏字にする**
+  （`患者A` `カルテ###` 形式）。査定の根拠として実例を残すこと自体は有用だが、個人が特定できてはならない
+- **パスワードをデフォルト値にしない**。`os.environ.get('XXX_PASSWORD')` のように環境変数経由にする
 
 ---
 
@@ -107,9 +164,29 @@ Set-Content -Path $core -Value $txt -Encoding UTF8 -NoNewline
 Compress-Archive -Path "$tmp\*" -DestinationPath 'your-file-clean.xlsx'
 ```
 
-その他チェック:
-- セル本体に実患者名・実施設名・実医師名がないか
-- `printerSettings*.bin` にクリニック固有のプリンタ名が無いか
+> ⚠️ **`Compress-Archive` で再zipしないでください。**
+> PowerShell の `Compress-Archive` はエントリ名の区切り文字に **バックスラッシュ** を使います。
+> Excel は寛容なので開けますが、**OOXML 仕様は `/` 区切りが正**であり、
+> openpyxl / Apache POI などの厳格なリーダーは `xl/sharedStrings.xml が見つからない` で失敗します。
+> （実際に `templates/forms/health-checkup.xlsx` がこれで壊れていました）
+>
+> **Python で再zipしてください**:
+> ```python
+> import zipfile, shutil
+> with zipfile.ZipFile('in.xlsx') as zin, zipfile.ZipFile('out.xlsx','w',zipfile.ZIP_DEFLATED) as zout:
+>     for it in zin.infolist():
+>         zout.writestr(it.filename.replace('\\','/'), zin.read(it.filename))
+> ```
+> 再zip後は必ず `openpyxl.load_workbook()` で開けることを確認すること。
+
+その他チェック（**grep では検出できないので、必ず zip 展開して中の XML を読むこと**）:
+- セル本体に実患者名・実施設名・実医師名がないか（`xl/sharedStrings.xml` と `xl/worksheets/sheet*.xml` のインライン文字列の両方）
+- `docProps/core.xml` の `dc:creator` / `cp:lastModifiedBy`
+- **`docProps/custom.xml`** — Outlook の「送信して確認」等が作成者名・メール件名を残す。**パートごと削除するのが確実**
+  （`[Content_Types].xml` と `_rels/.rels` の参照も一緒に消す）
+- **`xl/comments/*.xml` の `<author>`** — セルコメントの作成者名（OSアカウント名や職員名が入る）
+- **`xl/workbook.xml` の `x15ac:absPath`** — 作成者のローカル絶対パス（`C:\Users\<氏名>\...`）が入る
+- `printerSettings*.bin` にクリニック固有のプリンタ名が無いか（不要なら削除し、`.rels` の参照も消す）
 - 印影画像 / 施設ロゴ画像が `xl/media/` に埋め込まれていないか
 
 ---
@@ -165,10 +242,13 @@ docs/
 | 「Chrome 拡張で○○する機能を追加」 | `extensions/<該当>/src/<新規Component>.tsx` |
 | 「○○計算ツールを追加」 | `extensions/clinical-tools/src/adult/<NewSection>.tsx` or `pediatric/<NewTab>.tsx` |
 | 「○○病の薬剤を追加」 | `extensions/clinical-tools/src/pediatric/drugs.ts` or `adult/<関連Section>.tsx` |
+| 「薬剤の適応病名マッピングを追加」 | `scripts/drug-indication-db/` で再生成 → `extensions/clinical-tools/src/byomei/indicationMap.json`（手編集しない） |
+| 「新しい書類の作成アプリを追加」 | `apps/gas-documents/<書類名-kebab>/` + README.md |
+| 「レセプトの点検ルールを追加」 | `scripts/rezept-check/check_rules.yaml`（**実例の患者氏名・カルテ番号は伏字**） |
 | 「紹介状の定型文を追加」 | `templates/snippet-template.csv` に1行追記 |
 | 「健診様式の Excel 雛形を追加」 | `templates/forms/<目的>.xlsx` + サニタイズ + README.md セクション追記 |
 | 「新しい API エンドポイントを記録」 | `docs/csv-schema/dk-parameters.json` の `digikar_endpoints[]` 追加 + `docs/api/README.md` 表に1行 |
-| 「セットアップ手順を書く」 | 該当 `extensions/<name>/README.md` の `## セットアップ` セクション |
+| 「セットアップ手順を書く」 | 該当 `<name>/README.md` の `## セットアップ` セクション |
 
 ---
 

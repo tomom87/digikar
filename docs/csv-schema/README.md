@@ -1,6 +1,6 @@
 ---
 title: Digikar CSV / Parameters Schema
-version: 1.5
+version: 1.7
 last_updated: 2026-05-29
 ---
 
@@ -36,7 +36,7 @@ last_updated: 2026-05-29
 - **拡張ルール**: 新規検査オーダー時、対象患者カルテで上記APIを叩いて `master_id` ユニオンで追記
 - **注意**: クリニック全体マスタAPIは404で公開されていない。患者×受診回をループしないと完全集合は得られない。
 
-### 3. `additional_extractable_items.digikar_endpoints`（26件）
+### 3. `additional_extractable_items.digikar_endpoints`（40件）
 
 デジカル `/public_api/...` の取得実績エンドポイント。各エンドポイントについてエンベロープ・フィールド名を実機観測ベースで列挙。
 
@@ -58,7 +58,7 @@ last_updated: 2026-05-29
 
 **認証**: Cookie + `X-XSRF-TOKEN` ヘッダ
 
-### 4. `additional_extractable_items.digisma_endpoints`（4件）
+### 4. `additional_extractable_items.digisma_endpoints`（8件）
 
 デジスマ `https://api.console.digikar-smart.jp/v1/` のエンドポイント。
 

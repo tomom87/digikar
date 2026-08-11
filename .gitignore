@@ -42,3 +42,24 @@ lerna-debug.log*
 **/patient_data/
 **/real_*.json
 **/real_*.csv
+
+# Receipt / claim data (絶対にコミットしない)
+*.UKE
+*.HEN
+*.SAH
+**/receipt_*/
+**/return/
+
+# drug-indication-db の生成物（各自ビルド）
+scripts/drug-indication-db/data/
+scripts/drug-indication-db/docs/api/
+*.db
+*.sqlite
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# native messaging host マニフェスト（install.ps1 が環境ごとに生成する。実パスを含むのでコミットしない）
+extensions/patient-list-export/native-host/com.*.json

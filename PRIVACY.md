@@ -1,17 +1,35 @@
 ---
-title: Privacy Policy — digikar Chrome Extensions
-last_updated: 2026-05-29
+title: Privacy Policy — digikar Chrome Extensions (Chrome Web Store 提出3拡張)
+last_updated: 2026-08-11
 applies_to:
   - Digikar Reception (extensions/reception/)
   - Digikar Clinical Tools (extensions/clinical-tools/)
   - デジカル向け小児科診療サポート (extensions/pediatric/)
+not_covered:
+  - extensions/ai-scribe/
+  - extensions/ai-scribe-standalone/
+  - extensions/ai-summary/
+  - extensions/ddx-assistant/
+  - extensions/digisma-sync/
+  - extensions/drug-safety/
+  - extensions/lab-order/
+  - extensions/barcode-reception/
+  - extensions/patient-list-export/
 ---
 
 # Privacy Policy
 
-このページは [digikar](https://github.com/tomom87/digikar) プロジェクトで公開されている Chrome 拡張機能群（受付補助・診療補助・小児用量カード等）のプライバシーポリシーです。
+このページは [digikar](https://github.com/tomom87/digikar) プロジェクトのうち、
+**Chrome Web Store に提出している上記3拡張**（受付補助・診療補助・小児用量カード）のプライバシーポリシーです。
 
 本プロジェクトは **コミュニティ運営のオープンソースプロジェクト** であり、特定の企業・医療機関に属しません。本ポリシーは GitHub 上で公開・履歴管理されており、誰でも改善提案ができます。
+
+> ⚠️ **本ポリシーの適用範囲は上記3拡張に限られます。**
+> リポジトリにはこの他にも拡張機能が含まれており、**それらは外部AI APIへの送信やローカルファイル書き出しを行うものがあります**
+> （例: `ai-scribe` / `ai-summary` / `ddx-assistant` は音声やカルテ本文を LLM に送信、
+> `patient-list-export` は患者リストをローカルCSVに書き出し、`digisma-sync` は外部バックエンドへ送信）。
+> これらは Chrome Web Store には提出しておらず、**各拡張の README に記載された挙動が正**です。
+> 導入前に必ず該当 README の「依存API」「プライバシー / 注意」節を読んでください。
 
 ---
 
@@ -39,12 +57,18 @@ applies_to:
 
 ## 4. 第三者提供 / 外部送信
 
-本ツールは、取得した患者情報を含む一切のデータを外部サーバーに送信しません。
+本ポリシー対象の3拡張は、アナリティクス（Google Analytics 等）・トラッキング・広告配信をいずれも行いません。
 
-- アナリティクス（Google Analytics 等）は使用しません
-- トラッキングは行いません
-- 広告配信は行いません
-- 外部の AI サービスへのデータ送信は行いません（一部の拡張で OpenEvidence などへリンクを開く機能はありますが、ユーザーが明示的に開いた場合のみで、患者情報の自動送信はしません）
+外部送信については、対象拡張ごとに以下のとおりです。**いずれもユーザーの明示的な操作があった時のみ**です。
+
+| 拡張 | 外部送信 |
+|---|---|
+| デジカル向け小児科診療サポート | なし（デジカル内部API以外への通信なし） |
+| Digikar Reception | 予約管理バックエンド（利用者が自分で用意するもの）へスタッフ認証を問い合わせます。バックエンド URL / キーは利用者が `.env` で設定します |
+| Digikar Clinical Tools | 書類作成機能を使うと、利用者自身がデプロイした Google Apps Script アプリへ患者情報を渡します。OpenEvidence 等へはリンクを開くだけで、患者情報の自動送信はしません |
+
+対象3拡張は、**外部の生成AIサービスへ患者情報を送信しません**。
+（リポジトリ内の他の拡張には送信するものがあります。冒頭の適用範囲の注意書きを参照してください。）
 
 ## 5. デジカル API への通信
 
