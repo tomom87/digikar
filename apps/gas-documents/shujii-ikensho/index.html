@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <base target="_top">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <style>
+        :root {
+            --c-primary: #1e6f5c;
+            --c-primary-light: #d1fae5;
+            --c-bg: #f1f5f9;
+            --c-card: #fff;
+            --c-border: #e2e8f0;
+            --c-text: #1e293b;
+            --c-muted: #64748b;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: var(--c-bg);
+            font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", sans-serif;
+            color: var(--c-text);
+        }
+
+        .app-header {
+            background: var(--c-primary);
+            color: #fff;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .app-header h4 { margin: 0; font-weight: 700; }
+
+        .main-container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 16px 16px 60px;
+        }
+
+        .card-section {
+            background: var(--c-card);
+            border: 1px solid var(--c-border);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 16px;
+        }
+
+        .card-section h6 {
+            font-weight: 700;
+            color: var(--c-primary);
+            margin-bottom: 16px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid var(--c-primary-light);
+        }
+
+        .hidden { display: none !important; }
+
+        .choice-group { display: flex; flex-wrap: wrap; gap: 6px; }
+        .choice-group label { flex: 1 1 auto; min-width: 80px; text-align: center; }
+        .choice-vert { flex-direction: column; }
+        .choice-vert label { text-align: left; }
+
+        .hist-item { border-bottom: 1px solid var(--c-border); padding: 10px 0; }
+        .hist-item:last-child { border-bottom: none; }
+        .hist-summary { cursor: pointer; font-weight: 600; list-style: none; }
+        .hist-summary::-webkit-details-marker { display: none; }
+        .hist-detail { margin-top: 10px; padding: 12px; background: #f8fafc; border-radius: 6px; font-size: 0.9em; }
+
+        .memo-box {
+            background: #fefce8; border: 1px solid #fde68a; padding: 8px;
+            border-radius: 4px; margin-bottom: 8px; color: #92400e; font-weight: 600; font-size: 0.9em;
+        }
+
+        .section-title {
+            background: var(--c-primary);
+            color: #fff;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-weight: 700;
+            margin-bottom: 16px;
+        }
+
+        .sub-section {
+            font-weight: 700;
+            color: var(--c-primary);
+            margin-bottom: 8px;
+            font-size: 0.95em;
+        }
+
+        .check-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 4px;
+        }
+
+        .check-grid label { text-align: left; min-width: unset; }
+
+        .degree-group {
+            display: inline-flex; gap: 4px; margin-left: 8px;
+        }
+
+        .degree-group label { min-width: 40px; text-align: center; }
+
+        textarea { resize: vertical; }
+
+        .btn-ai {
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            color: #fff; border: none;
+        }
+        .btn-ai:hover { opacity: 0.9; color: #fff; }
+    </style>
+</head>
+
+<body>
+
+    <!-- ===== HEADER ===== -->
+    <div class="app-header">
+        <h4>主治医意見書作成</h4>
+        <button class="btn btn-sm btn-outline-light" onclick="loadMaster()">&#8635; データ再読込</button>
+    </div>
+
+    <!-- ===== STATUS ===== -->
+    <div id="statusMsg" class="alert alert-info text-center m-3">システム準備中...</div>
+
+    <!-- ===== FORM ===== -->
+    <form id="form" onsubmit="return false;" class="hidden">
+        <div class="main-container">
+
+            <!-- ===== 患者選択 ===== -->
+            <div class="card-section">
+                <h6>患者情報</h6>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">患者名</label>
+                        <input class="form-control" list="patOptions" id="patInput" name="patientName"
+                            placeholder="名前を入力または選択" onchange="handlePatInput()" required>
+                        <datalist id="patOptions"></datalist>
+                        <input type="hidden" name="patientId" id="patIdHidden">
+                        <input type="hidden" name="recordId" id="recordId">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">ふりがな</label>
+                        <input type="text" name="patientKana" id="patientKana" class="form-control">
+                    </div>
+                    <div class="col-4 col-md-2">
+                        <label class="form-label">性別</label>
+                        <select name="gender" id="gender" class="form-select">
+                            <option value="">-</option>
+                            <option value="男">男</option>
+                            <option value="女">女</option>
+                        </select>
+                    </div>
+                    <div class="col-8 col-md-4">
+                        <label class="form-label">生年月日</label>
+                        <div class="d-flex gap-1 align-items-center">
+                            <select name="birthEra" id="birthEra" class="form-select" style="width:80px;">
+                                <option value="">-</option>
+                                <option value="明治">明</option>
+                                <option value="大正">大</option>
+                                <option value="昭和">昭</option>
+                                <option value="平成">平</option>
+                                <option value="令和">令</option>
+                            </select>
+                            <input type="number" name="birthY" id="birthY" class="form-control" style="width:60px;" placeholder="年">
+                            <span>年</span>
+                            <input type="number" name="birthM" id="birthM" class="form-control" style="width:55px;" placeholder="月">
+                            <span>月</span>
+                            <input type="number" name="birthD" id="birthD" class="form-control" style="width:55px;" placeholder="日">
+                            <span>日</span>
+                        </div>
+                    </div>
+                    <div class="col-4 col-md-2">
+                        <label class="form-label">年齢</label>
+                        <input type="number" name="age" id="age" class="form-control" placeholder="歳">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">保険者番号</label>
+                        <input type="text" name="insurerNo" id="insurerNo" class="form-control">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">被保険者番号</label>
+                        <input type="text" name="insuredNo" id="insuredNo" class="form-control">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">〒</label>
+                        <input type="text" name="zip" id="zip" class="form-control" placeholder="000-0000">
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label">住所</label>
+                        <input type="text" name="address" id="address" class="form-control">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">連絡先</label>
+                        <input type="text" name="tel" id="tel" class="form-control">
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== 履歴 ===== -->
+            <div id="histArea" class="card-section hidden">
+                <h6>過去の意見書</h6>
+                <div id="histBox"
+                    style="max-height:300px;overflow-y:auto;border:1px solid var(--c-border);border-radius:6px;padding:8px;">
+                </div>
+            </div>
+
+            <!-- ===== 同意・記入情報 ===== -->
+            <div class="card-section">
+                <h6>記入情報</h6>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">記入医師</label>
+                        <select name="doctorId" id="doctorId" class="form-select" required>
+                            <option value="">選択...</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">記入日</label>
+                        <input type="date" name="opinionDate" id="opinionDate" class="form-control">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">最終診察日</label>
+                        <input type="date" name="lastExamDate" id="lastExamDate" class="form-control">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">意見書作成回数</label>
+                        <div class="choice-group">
+                            <input type="radio" class="btn-check" name="opinionCount" id="oc1" value="初回">
+                            <label class="btn btn-outline-secondary" for="oc1">初回</label>
+                            <input type="radio" class="btn-check" name="opinionCount" id="oc2" value="2回目以上">
+                            <label class="btn btn-outline-secondary" for="oc2">2回目以上</label>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">介護サービス計画作成等への利用</label>
+                        <div class="choice-group">
+                            <input type="radio" class="btn-check" name="consent" id="con1" value="同意する" checked>
+                            <label class="btn btn-outline-success" for="con1">同意する</label>
+                            <input type="radio" class="btn-check" name="consent" id="con2" value="同意しない">
+                            <label class="btn btn-outline-danger" for="con2">同意しない</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== AI自動入力 ===== -->
+            <div class="card-section">
+                <h6>AI自動入力 / メモ</h6>
+                <textarea name="privateMemo" id="privateMemo" class="form-control" rows="6"
+                    placeholder="患者のサマリーを自由記述で入力...&#10;（例: 80歳女性、アルツハイマー型認知症、要介護2相当。HDS-R 15点。徘徊あり。訪問診療中。アリセプト5mg内服。）"></textarea>
+                <div class="d-flex gap-2 mt-3 justify-content-end">
+                    <button type="button" class="btn btn-ai" id="btnFullAI" onclick="fillFormWithAI()">
+                        AIで一括入力
+                    </button>
+                </div>
+            </div>
+
+            <hr class="my-4">
+
+            <!-- ===== (3) 他科受診 ===== -->
+            <div class="card-section">
+                <h6>他科受診の有無</h6>
+                <div class="row g-3">
+                    <div class="col-12">
+                        <div class="choice-group mb-2">
+                            <input type="radio" class="btn-check" name="otherDeptVisit" id="odv0" value="有" onclick="toggleOtherDept(true)">
+                            <label class="btn btn-outline-secondary" for="odv0">有</label>
+                            <input type="radio" class="btn-check" name="otherDeptVisit" id="odv1" value="無" onclick="toggleOtherDept(false)">
+                            <label class="btn btn-outline-secondary" for="odv1">無</label>
+                        </div>
+                        <div id="otherDeptList" class="check-grid hidden">
+                            <label><input type="checkbox" name="otherDept" value="内科" class="form-check-input"> 内科</label>
+                            <label><input type="checkbox" name="otherDept" value="精神科" class="form-check-input"> 精神科</label>
+                            <label><input type="checkbox" name="otherDept" value="外科" class="form-check-input"> 外科</label>
+                            <label><input type="checkbox" name="otherDept" value="整形外科" class="form-check-input"> 整形外科</label>
+                            <label><input type="checkbox" name="otherDept" value="脳神経外科" class="form-check-input"> 脳神経外科</label>
+                            <label><input type="checkbox" name="otherDept" value="皮膚科" class="form-check-input"> 皮膚科</label>
+                            <label><input type="checkbox" name="otherDept" value="泌尿器科" class="form-check-input"> 泌尿器科</label>
+                            <label><input type="checkbox" name="otherDept" value="婦人科" class="form-check-input"> 婦人科</label>
+                            <label><input type="checkbox" name="otherDept" value="眼科" class="form-check-input"> 眼科</label>
+                            <label><input type="checkbox" name="otherDept" value="耳鼻咽喉科" class="form-check-input"> 耳鼻咽喉科</label>
+                            <label><input type="checkbox" name="otherDept" value="リハビリテーション科" class="form-check-input"> リハビリ科</label>
+                            <label><input type="checkbox" name="otherDept" value="歯科" class="form-check-input"> 歯科</label>
+                            <label><input type="checkbox" name="otherDept" value="その他" class="form-check-input"> その他</label>
+                        </div>
+                        <input type="text" name="otherDeptOther" id="otherDeptOther" class="form-control mt-2 hidden"
+                            placeholder="その他の診療科">
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== 1. 傷病に関する意見 ===== -->
+            <div class="section-title">1. 傷病に関する意見</div>
+
+            <div class="card-section">
+                <h6>(1) 診断名及び発症年月日</h6>
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        <label class="form-label">1. 診断名（特定疾病または生活機能低下の直接の原因）</label>
+                        <input type="text" name="diag1" class="form-control">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">発症年月日</label>
+                        <input type="text" name="diag1Date" class="form-control" placeholder="例: 令和3年4月頃">
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label">2. 診断名</label>
+                        <input type="text" name="diag2" class="form-control">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">発症年月日</label>
+                        <input type="text" name="diag2Date" class="form-control">
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label">3. 診断名</label>
+                        <input type="text" name="diag3" class="form-control">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">発症年月日</label>
+                        <input type="text" name="diag3Date" class="form-control">
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-section">
+                <h6>(2) 症状としての安定性</h6>
+                <div class="choice-group mb-2">
+                    <input type="radio" class="btn-check" name="stability" id="stab1" value="安定">
+                    <label class="btn btn-outline-success" for="stab1">安定</label>
+                    <input type="radio" class="btn-check" name="stability" id="stab2" value="不安定" onclick="document.getElementById('stabilityDetail').classList.remove('hidden')">
+                    <label class="btn btn-outline-warning text-dark" for="stab2">不安定</label>
+                    <input type="radio" class="btn-check" name="stability" id="stab3" value="不明">
+                    <label class="btn btn-outline-secondary" for="stab3">不明</label>
+                </div>
+                <textarea name="stabilityDetail" id="stabilityDetail" class="form-control hidden mt-2" rows="2"
+                    placeholder="不安定とした場合の具体的状況"></textarea>
+            </div>
+
+            <div class="card-section">
+                <h6>(3) 生活機能低下の直接の原因となっている傷病の経過及び治療内容</h6>
+                <p class="small text-muted mb-2">最近（概ね6ヶ月以内）介護に影響のあったもの、特定疾病の診断根拠等</p>
+                <textarea name="courseAndTreatment" class="form-control" rows="6"
+                    placeholder="投薬内容を含む治療内容を記入"></textarea>
+            </div>
+
+            <!-- ===== 2. 特別な医療 ===== -->
+            <div class="section-title">2. 特別な医療（過去14日間）</div>
+
+            <div class="card-section">
+                <div class="sub-section">処置内容</div>
+                <div class="check-grid mb-3">
+                    <label><input type="checkbox" name="specialMedical" value="点滴の管理" class="form-check-input"> 点滴の管理</label>
+                    <label><input type="checkbox" name="specialMedical" value="中心静脈栄養" class="form-check-input"> 中心静脈栄養</label>
+                    <label><input type="checkbox" name="specialMedical" value="透析" class="form-check-input"> 透析</label>
+                    <label><input type="checkbox" name="specialMedical" value="ストーマの処置" class="form-check-input"> ストーマの処置</label>
+                    <label><input type="checkbox" name="specialMedical" value="酸素療法" class="form-check-input"> 酸素療法</label>
+                    <label><input type="checkbox" name="specialMedical" value="レスピレーター" class="form-check-input"> レスピレーター</label>
+                    <label><input type="checkbox" name="specialMedical" value="気管切開の処置" class="form-check-input"> 気管切開の処置</label>
+                    <label><input type="checkbox" name="specialMedical" value="疼痛の看護" class="form-check-input"> 疼痛の看護</label>
+                    <label><input type="checkbox" name="specialMedical" value="経管栄養" class="form-check-input"> 経管栄養</label>
+                </div>
+                <div class="sub-section">特別な対応</div>
+                <div class="check-grid">
+                    <label><input type="checkbox" name="specialMedical" value="モニター測定" class="form-check-input"> モニター測定</label>
+                    <label><input type="checkbox" name="specialMedical" value="褥瘡の処置" class="form-check-input"> 褥瘡の処置</label>
+                    <label><input type="checkbox" name="specialMedical" value="カテーテル" class="form-check-input"> カテーテル</label>
+                </div>
+            </div>
+
+            <!-- ===== 3. 心身の状態 ===== -->
+            <div class="section-title">3. 心身の状態に関する意見</div>
+
+            <div class="card-section">
+                <h6>(1) 日常生活の自立度</h6>
+                <div class="mb-3">
+                    <div class="sub-section">障害高齢者の日常生活自立度（寝たきり度）</div>
+                    <div class="choice-group">
+                        <input type="radio" class="btn-check" name="adlDisability" id="adl_d0" value="自立">
+                        <label class="btn btn-outline-dark btn-sm" for="adl_d0">自立</label>
+                        <input type="radio" class="btn-check" name="adlDisability" id="adl_d1" value="J1">
+                        <label class="btn btn-outline-dark btn-sm" for="adl_d1">J1</label>
+                        <input type="radio" class="btn-check" name="adlDisability" id="adl_d2" value="J2">
+                        <label class="btn btn-outline-dark btn-sm" for="adl_d2">J2</label>
+                        <input type="radio" class="btn-check" name="adlDisability" id="adl_d3" value="A1">
+                        <label class="btn btn-outline-dark btn-sm" for="adl_d3">A1</label>
+                        <input type="radio" class="btn-check" name="adlDisability" id="adl_d4" value="A2">
+                        <label class="btn btn-outline-dark btn-sm" for="adl_d4">A2</label>
+                        <input type="radio" class="btn-check" name="adlDisability" id="adl_d5" value="B1">
+                        <label class="btn btn-outline-dark btn-sm" for="adl_d5">B1</label>
+                        <input type="radio" class="btn-check" name="adlDisability" id="adl_d6" value="B2">
+                        <label class="btn btn-outline-dark btn-sm" for="adl_d6">B2</label>
+                        <input type="radio" class="btn-check" name="adlDisability" id="adl_d7" value="C1">
+                        <label class="btn btn-outline-dark btn-sm" for="adl_d7">C1</label>
+                        <input type="radio" class="btn-check" name="adlDisability" id="adl_d8" value="C2">
+                        <label class="btn btn-outline-dark btn-sm" for="adl_d8">C2</label>
+                    </div>
+                </div>
+                <div>
+                    <div class="sub-section">認知症高齢者の日常生活自立度</div>
+                    <div class="choice-group">
+                        <input type="radio" class="btn-check" name="adlDementia" id="adl_m0" value="自立">
+                        <label class="btn btn-outline-dark btn-sm" for="adl_m0">自立</label>
+                        <input type="radio" class="btn-check" name="adlDementia" id="adl_m1" value="I">
+                        <label class="btn btn-outline-dark btn-sm" for="adl_m1">I</label>
+                        <input type="radio" class="btn-check" name="adlDementia" id="adl_m2" value="IIa">
+                        <label class="btn btn-outline-dark btn-sm" for="adl_m2">IIa</label>
+                        <input type="radio" class="btn-check" name="adlDementia" id="adl_m3" value="IIb">
+                        <label class="btn btn-outline-dark btn-sm" for="adl_m3">IIb</label>
+                        <input type="radio" class="btn-check" name="adlDementia" id="adl_m4" value="IIIa">
+                        <label class="btn btn-outline-dark btn-sm" for="adl_m4">IIIa</label>
+                        <input type="radio" class="btn-check" name="adlDementia" id="adl_m5" value="IIIb">
+                        <label class="btn btn-outline-dark btn-sm" for="adl_m5">IIIb</label>
+                        <input type="radio" class="btn-check" name="adlDementia" id="adl_m6" value="IV">
+                        <label class="btn btn-outline-dark btn-sm" for="adl_m6">IV</label>
+                        <input type="radio" class="btn-check" name="adlDementia" id="adl_m7" value="M">
+                        <label class="btn btn-outline-dark btn-sm" for="adl_m7">M</label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-section">
+                <h6>(2) 認知症の中核症状</h6>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <div class="sub-section">短期記憶</div>
+                        <div class="choice-group">
+                            <input type="radio" class="btn-check" name="shortTermMemory" id="stm0" value="問題なし">
+                            <label class="btn btn-outline-success btn-sm" for="stm0">問題なし</label>
+                            <input type="radio" class="btn-check" name="shortTermMemory" id="stm1" value="問題あり">
+                            <label class="btn btn-outline-danger btn-sm" for="stm1">問題あり</label>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="sub-section">認知能力</div>
+                        <div class="choice-group choice-vert">
+                            <input type="radio" class="btn-check" name="cognition" id="cog0" value="自立">
+                            <label class="btn btn-outline-dark btn-sm" for="cog0">自立</label>
+                            <input type="radio" class="btn-check" name="cognition" id="cog1" value="いくらか困難">
+                            <label class="btn btn-outline-dark btn-sm" for="cog1">いくらか困難</label>
+                            <input type="radio" class="btn-check" name="cognition" id="cog2" value="見守りが必要">
+                            <label class="btn btn-outline-dark btn-sm" for="cog2">見守りが必要</label>
+                            <input type="radio" class="btn-check" name="cognition" id="cog3" value="判断できない">
+                            <label class="btn btn-outline-dark btn-sm" for="cog3">判断できない</label>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="sub-section">意思の伝達能力</div>
+                        <div class="choice-group choice-vert">
+                            <input type="radio" class="btn-check" name="communication" id="com0" value="伝えられる">
+                            <label class="btn btn-outline-dark btn-sm" for="com0">伝えられる</label>
+                            <input type="radio" class="btn-check" name="communication" id="com1" value="いくらか困難">
+                            <label class="btn btn-outline-dark btn-sm" for="com1">いくらか困難</label>
+                            <input type="radio" class="btn-check" name="communication" id="com2" value="具体的要求に限られる">
+                            <label class="btn btn-outline-dark btn-sm" for="com2">具体的要求に限られる</label>
+                            <input type="radio" class="btn-check" name="communication" id="com3" value="伝えられない">
+                            <label class="btn btn-outline-dark btn-sm" for="com3">伝えられない</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-section">
+                <h6>(3) 認知症の行動・心理症状 (BPSD)</h6>
+                <div class="choice-group mb-2">
+                    <input type="radio" class="btn-check" name="bpsdNone" id="bpsd_no" value="true" onclick="toggleBPSD(false)">
+                    <label class="btn btn-outline-success btn-sm" for="bpsd_no">無</label>
+                    <input type="radio" class="btn-check" name="bpsdNone" id="bpsd_yes" value="false" onclick="toggleBPSD(true)">
+                    <label class="btn btn-outline-danger btn-sm" for="bpsd_yes">有</label>
+                </div>
+                <div id="bpsdList" class="check-grid hidden">
+                    <label><input type="checkbox" name="bpsd" value="幻視・幻聴" class="form-check-input"> 幻視・幻聴</label>
+                    <label><input type="checkbox" name="bpsd" value="妄想" class="form-check-input"> 妄想</label>
+                    <label><input type="checkbox" name="bpsd" value="昼夜逆転" class="form-check-input"> 昼夜逆転</label>
+                    <label><input type="checkbox" name="bpsd" value="暴言" class="form-check-input"> 暴言</label>
+                    <label><input type="checkbox" name="bpsd" value="暴行" class="form-check-input"> 暴行</label>
+                    <label><input type="checkbox" name="bpsd" value="介護への抵抗" class="form-check-input"> 介護への抵抗</label>
+                    <label><input type="checkbox" name="bpsd" value="徘徊" class="form-check-input"> 徘徊</label>
+                    <label><input type="checkbox" name="bpsd" value="火の不始末" class="form-check-input"> 火の不始末</label>
+                    <label><input type="checkbox" name="bpsd" value="不潔行為" class="form-check-input"> 不潔行為</label>
+                    <label><input type="checkbox" name="bpsd" value="異食行動" class="form-check-input"> 異食行動</label>
+                    <label><input type="checkbox" name="bpsd" value="性的問題行動" class="form-check-input"> 性的問題行動</label>
+                    <label><input type="checkbox" name="bpsd" value="その他" class="form-check-input"> その他</label>
+                </div>
+                <input type="text" name="bpsdOther" id="bpsdOther" class="form-control mt-2 hidden"
+                    placeholder="その他のBPSD">
+            </div>
+
+            <div class="card-section">
+                <h6>(4) その他の精神・神経症状</h6>
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <div class="choice-group">
+                            <input type="radio" class="btn-check" name="otherPsychNeuro" id="opn0" value="無" onclick="togglePsychNeuro(false)">
+                            <label class="btn btn-outline-secondary btn-sm" for="opn0">無</label>
+                            <input type="radio" class="btn-check" name="otherPsychNeuro" id="opn1" value="有" onclick="togglePsychNeuro(true)">
+                            <label class="btn btn-outline-secondary btn-sm" for="opn1">有</label>
+                        </div>
+                    </div>
+                    <div id="psychNeuroDetail" class="col-md-9 hidden">
+                        <div class="row g-2">
+                            <div class="col-md-5">
+                                <input type="text" name="otherPsychNeuroDetail" class="form-control" placeholder="症状名">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small">専門医受診</label>
+                                <div class="choice-group">
+                                    <input type="radio" class="btn-check" name="otherPsychNeuroSpecialist" id="opns1" value="有">
+                                    <label class="btn btn-outline-secondary btn-sm" for="opns1">有</label>
+                                    <input type="radio" class="btn-check" name="otherPsychNeuroSpecialist" id="opns2" value="無">
+                                    <label class="btn btn-outline-secondary btn-sm" for="opns2">無</label>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <input type="text" name="otherPsychNeuroSpecialistName" class="form-control" placeholder="専門医名">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== (5) 身体の状態 ===== -->
+            <div class="card-section">
+                <h6>(5) 身体の状態</h6>
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label">利き腕</label>
+                        <div class="choice-group">
+                            <input type="radio" class="btn-check" name="dominantHand" id="dh_r" value="右">
+                            <label class="btn btn-outline-secondary btn-sm" for="dh_r">右</label>
+                            <input type="radio" class="btn-check" name="dominantHand" id="dh_l" value="左">
+                            <label class="btn btn-outline-secondary btn-sm" for="dh_l">左</label>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">身長</label>
+                        <div class="input-group">
+                            <input type="number" step="0.1" name="height" class="form-control" placeholder="cm">
+                            <span class="input-group-text">cm</span>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">体重</label>
+                        <div class="input-group">
+                            <input type="number" step="0.1" name="weight" class="form-control" placeholder="kg">
+                            <span class="input-group-text">kg</span>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">体重変化(6ヶ月)</label>
+                        <div class="choice-group">
+                            <input type="radio" class="btn-check" name="weightChange" id="wc1" value="増加">
+                            <label class="btn btn-outline-secondary btn-sm" for="wc1">増加</label>
+                            <input type="radio" class="btn-check" name="weightChange" id="wc2" value="維持">
+                            <label class="btn btn-outline-secondary btn-sm" for="wc2">維持</label>
+                            <input type="radio" class="btn-check" name="weightChange" id="wc3" value="減少">
+                            <label class="btn btn-outline-secondary btn-sm" for="wc3">減少</label>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">四肢欠損（部位）</label>
+                        <input type="text" name="limbDeficiency" class="form-control" placeholder="なければ空欄">
+                    </div>
+                </div>
+
+                <hr>
+                <div class="sub-section">麻痺</div>
+                <div class="row g-2 mb-2">
+                    <div class="col-md-6">
+                        <label class="small">右上肢</label>
+                        <div class="choice-group">
+                            <input type="radio" class="btn-check" name="paralysisRU" id="pru0" value="">
+                            <label class="btn btn-outline-secondary btn-sm" for="pru0">なし</label>
+                            <input type="radio" class="btn-check" name="paralysisRU" id="pru1" value="軽">
+                            <label class="btn btn-outline-secondary btn-sm" for="pru1">軽</label>
+                            <input type="radio" class="btn-check" name="paralysisRU" id="pru2" value="中">
+                            <label class="btn btn-outline-secondary btn-sm" for="pru2">中</label>
+                            <input type="radio" class="btn-check" name="paralysisRU" id="pru3" value="重">
+                            <label class="btn btn-outline-secondary btn-sm" for="pru3">重</label>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="small">左上肢</label>
+                        <div class="choice-group">
+                            <input type="radio" class="btn-check" name="paralysisLU" id="plu0" value="">
+                            <label class="btn btn-outline-secondary btn-sm" for="plu0">なし</label>
+                            <input type="radio" class="btn-check" name="paralysisLU" id="plu1" value="軽">
+                            <label class="btn btn-outline-secondary btn-sm" for="plu1">軽</label>
+                            <input type="radio" class="btn-check" name="paralysisLU" id="plu2" value="中">
+                            <label class="btn btn-outline-secondary btn-sm" for="plu2">中</label>
+                            <input type="radio" class="btn-check" name="paralysisLU" id="plu3" value="重">
+                            <label class="btn btn-outline-secondary btn-sm" for="plu3">重</label>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="small">右下肢</label>
+                        <div class="choice-group">
+                            <input type="radio" class="btn-check" name="paralysisRL" id="prl0" value="">
+                            <label class="btn btn-outline-secondary btn-sm" for="prl0">なし</label>
+                            <input type="radio" class="btn-check" name="paralysisRL" id="prl1" value="軽">
+                            <label class="btn btn-outline-secondary btn-sm" for="prl1">軽</label>
+                            <input type="radio" class="btn-check" name="paralysisRL" id="prl2" value="中">
+                            <label class="btn btn-outline-secondary btn-sm" for="prl2">中</label>
+                            <input type="radio" class="btn-check" name="paralysisRL" id="prl3" value="重">
+                            <label class="btn btn-outline-secondary btn-sm" for="prl3">重</label>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="small">左下肢</label>
+                        <div class="choice-group">
+                            <input type="radio" class="btn-check" name="paralysisLL" id="pll0" value="">
+                            <label class="btn btn-outline-secondary btn-sm" for="pll0">なし</label>
+                            <input type="radio" class="btn-check" name="paralysisLL" id="pll1" value="軽">
+                            <label class="btn btn-outline-secondary btn-sm" for="pll1">軽</label>
+                            <input type="radio" class="btn-check" name="paralysisLL" id="pll2" value="中">
+                            <label class="btn btn-outline-secondary btn-sm" for="pll2">中</label>
+                            <input type="radio" class="btn-check" name="paralysisLL" id="pll3" value="重">
+                            <label class="btn btn-outline-secondary btn-sm" for="pll3">重</label>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="small">その他</label>
+                        <input type="text" name="paralysisOtherSite" class="form-control form-control-sm mb-1" placeholder="部位">
+                        <div class="choice-group">
+                            <input type="radio" class="btn-check" name="paralysisOther" id="po0" value="">
+                            <label class="btn btn-outline-secondary btn-sm" for="po0">なし</label>
+                            <input type="radio" class="btn-check" name="paralysisOther" id="po1" value="軽">
+                            <label class="btn btn-outline-secondary btn-sm" for="po1">軽</label>
+                            <input type="radio" class="btn-check" name="paralysisOther" id="po2" value="中">
+                            <label class="btn btn-outline-secondary btn-sm" for="po2">中</label>
+                            <input type="radio" class="btn-check" name="paralysisOther" id="po3" value="重">
+                            <label class="btn btn-outline-secondary btn-sm" for="po3">重</label>
+                        </div>
+                    </div>
+                </div>
+
+                <hr>
+                <div class="row g-2">
+                    <div class="col-md-4">
+                        <label class="small fw-bold">筋力の低下</label>
+                        <input type="text" name="muscleWeakness" class="form-control form-control-sm" placeholder="部位">
+                        <div class="choice-group mt-1">
+                            <input type="radio" class="btn-check" name="muscleWeaknessDeg" id="mw1" value="軽">
+                            <label class="btn btn-outline-secondary btn-sm" for="mw1">軽</label>
+                            <input type="radio" class="btn-check" name="muscleWeaknessDeg" id="mw2" value="中">
+                            <label class="btn btn-outline-secondary btn-sm" for="mw2">中</label>
+                            <input type="radio" class="btn-check" name="muscleWeaknessDeg" id="mw3" value="重">
+                            <label class="btn btn-outline-secondary btn-sm" for="mw3">重</label>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="small fw-bold">関節の拘縮</label>
+                        <input type="text" name="jointContracture" class="form-control form-control-sm" placeholder="部位">
+                        <div class="choice-group mt-1">
+                            <input type="radio" class="btn-check" name="jointContractureDeg" id="jc1" value="軽">
+                            <label class="btn btn-outline-secondary btn-sm" for="jc1">軽</label>
+                            <input type="radio" class="btn-check" name="jointContractureDeg" id="jc2" value="中">
+                            <label class="btn btn-outline-secondary btn-sm" for="jc2">中</label>
+                            <input type="radio" class="btn-check" name="jointContractureDeg" id="jc3" value="重">
+                            <label class="btn btn-outline-secondary btn-sm" for="jc3">重</label>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="small fw-bold">関節の痛み</label>
+                        <input type="text" name="jointPain" class="form-control form-control-sm" placeholder="部位">
+                        <div class="choice-group mt-1">
+                            <input type="radio" class="btn-check" name="jointPainDeg" id="jp1" value="軽">
+                            <label class="btn btn-outline-secondary btn-sm" for="jp1">軽</label>
+                            <input type="radio" class="btn-check" name="jointPainDeg" id="jp2" value="中">
+                            <label class="btn btn-outline-secondary btn-sm" for="jp2">中</label>
+                            <input type="radio" class="btn-check" name="jointPainDeg" id="jp3" value="重">
+                            <label class="btn btn-outline-secondary btn-sm" for="jp3">重</label>
+                        </div>
+                    </div>
+                </div>
+
+                <hr>
+                <div class="sub-section">失調・不随意運動</div>
+                <div class="check-grid mb-2">
+                    <label><input type="checkbox" name="ataxia" value="上肢右" class="form-check-input"> 上肢右</label>
+                    <label><input type="checkbox" name="ataxia" value="上肢左" class="form-check-input"> 上肢左</label>
+                    <label><input type="checkbox" name="ataxia" value="下肢右" class="form-check-input"> 下肢右</label>
+                    <label><input type="checkbox" name="ataxia" value="下肢左" class="form-check-input"> 下肢左</label>
+                    <label><input type="checkbox" name="ataxia" value="体幹右" class="form-check-input"> 体幹右</label>
+                    <label><input type="checkbox" name="ataxia" value="体幹左" class="form-check-input"> 体幹左</label>
+                </div>
+
+                <hr>
+                <div class="row g-2">
+                    <div class="col-md-6">
+                        <label class="small fw-bold">褥瘡</label>
+                        <input type="text" name="bedsore" class="form-control form-control-sm" placeholder="部位">
+                        <div class="choice-group mt-1">
+                            <input type="radio" class="btn-check" name="bedsoreDeg" id="bs1" value="軽">
+                            <label class="btn btn-outline-secondary btn-sm" for="bs1">軽</label>
+                            <input type="radio" class="btn-check" name="bedsoreDeg" id="bs2" value="中">
+                            <label class="btn btn-outline-secondary btn-sm" for="bs2">中</label>
+                            <input type="radio" class="btn-check" name="bedsoreDeg" id="bs3" value="重">
+                            <label class="btn btn-outline-secondary btn-sm" for="bs3">重</label>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="small fw-bold">その他の皮膚疾患</label>
+                        <input type="text" name="otherSkin" class="form-control form-control-sm" placeholder="部位">
+                        <div class="choice-group mt-1">
+                            <input type="radio" class="btn-check" name="otherSkinDeg" id="osd1" value="軽">
+                            <label class="btn btn-outline-secondary btn-sm" for="osd1">軽</label>
+                            <input type="radio" class="btn-check" name="otherSkinDeg" id="osd2" value="中">
+                            <label class="btn btn-outline-secondary btn-sm" for="osd2">中</label>
+                            <input type="radio" class="btn-check" name="otherSkinDeg" id="osd3" value="重">
+                            <label class="btn btn-outline-secondary btn-sm" for="osd3">重</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== 4. 生活機能とサービス ===== -->
+            <div class="section-title">4. 生活機能とサービスに関する意見</div>
+
+            <div class="card-section">
+                <h6>(1) 移動</h6>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <div class="sub-section">屋外歩行</div>
+                        <div class="choice-group choice-vert">
+                            <input type="radio" class="btn-check" name="outdoorWalking" id="ow0" value="自立">
+                            <label class="btn btn-outline-dark btn-sm" for="ow0">自立</label>
+                            <input type="radio" class="btn-check" name="outdoorWalking" id="ow1" value="介護があればしている">
+                            <label class="btn btn-outline-dark btn-sm" for="ow1">介護があればしている</label>
+                            <input type="radio" class="btn-check" name="outdoorWalking" id="ow2" value="していない">
+                            <label class="btn btn-outline-dark btn-sm" for="ow2">していない</label>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="sub-section">車いすの使用</div>
+                        <div class="choice-group choice-vert">
+                            <input type="radio" class="btn-check" name="wheelchair" id="wh0" value="用いていない">
+                            <label class="btn btn-outline-dark btn-sm" for="wh0">用いていない</label>
+                            <input type="radio" class="btn-check" name="wheelchair" id="wh1" value="主に自分で操作">
+                            <label class="btn btn-outline-dark btn-sm" for="wh1">主に自分で操作</label>
+                            <input type="radio" class="btn-check" name="wheelchair" id="wh2" value="主に他人が操作">
+                            <label class="btn btn-outline-dark btn-sm" for="wh2">主に他人が操作</label>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="sub-section">歩行補助具（複数可）</div>
+                        <div class="choice-group choice-vert">
+                            <label><input type="checkbox" name="walkingAid" value="用いていない" class="form-check-input"> 用いていない</label>
+                            <label><input type="checkbox" name="walkingAid" value="屋外で使用" class="form-check-input"> 屋外で使用</label>
+                            <label><input type="checkbox" name="walkingAid" value="屋内で使用" class="form-check-input"> 屋内で使用</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-section">
+                <h6>(2) 栄養・食生活</h6>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="sub-section">食事行為</div>
+                        <div class="choice-group">
+                            <input type="radio" class="btn-check" name="eating" id="eat0" value="自立ないし何とか自分で食べられる">
+                            <label class="btn btn-outline-dark btn-sm" for="eat0">自立/何とか自分で</label>
+                            <input type="radio" class="btn-check" name="eating" id="eat1" value="全面介助">
+                            <label class="btn btn-outline-dark btn-sm" for="eat1">全面介助</label>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="sub-section">現在の栄養状態</div>
+                        <div class="choice-group">
+                            <input type="radio" class="btn-check" name="nutrition" id="nut0" value="良好">
+                            <label class="btn btn-outline-success btn-sm" for="nut0">良好</label>
+                            <input type="radio" class="btn-check" name="nutrition" id="nut1" value="不良">
+                            <label class="btn btn-outline-danger btn-sm" for="nut1">不良</label>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">栄養・食生活上の留意点</label>
+                        <input type="text" name="nutritionNote" class="form-control">
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-section">
+                <h6>(3) 現在ある/今後発生の可能性の高い状態</h6>
+                <div class="check-grid mb-3">
+                    <label><input type="checkbox" name="currentOrFutureConditions" value="尿失禁" class="form-check-input"> 尿失禁</label>
+                    <label><input type="checkbox" name="currentOrFutureConditions" value="転倒・骨折" class="form-check-input"> 転倒・骨折</label>
+                    <label><input type="checkbox" name="currentOrFutureConditions" value="移動能力の低下" class="form-check-input"> 移動能力の低下</label>
+                    <label><input type="checkbox" name="currentOrFutureConditions" value="褥瘡" class="form-check-input"> 褥瘡</label>
+                    <label><input type="checkbox" name="currentOrFutureConditions" value="心肺機能の低下" class="form-check-input"> 心肺機能の低下</label>
+                    <label><input type="checkbox" name="currentOrFutureConditions" value="閉じこもり" class="form-check-input"> 閉じこもり</label>
+                    <label><input type="checkbox" name="currentOrFutureConditions" value="意欲低下" class="form-check-input"> 意欲低下</label>
+                    <label><input type="checkbox" name="currentOrFutureConditions" value="徘徊" class="form-check-input"> 徘徊</label>
+                    <label><input type="checkbox" name="currentOrFutureConditions" value="低栄養" class="form-check-input"> 低栄養</label>
+                    <label><input type="checkbox" name="currentOrFutureConditions" value="摂食・嚥下機能低下" class="form-check-input"> 摂食・嚥下機能低下</label>
+                    <label><input type="checkbox" name="currentOrFutureConditions" value="脱水" class="form-check-input"> 脱水</label>
+                    <label><input type="checkbox" name="currentOrFutureConditions" value="易感染性" class="form-check-input"> 易感染性</label>
+                    <label><input type="checkbox" name="currentOrFutureConditions" value="がん等による疼痛" class="form-check-input"> がん等による疼痛</label>
+                    <label><input type="checkbox" name="currentOrFutureConditions" value="その他" class="form-check-input"> その他</label>
+                </div>
+                <input type="text" name="currentOrFutureOther" class="form-control mb-2" placeholder="その他の内容">
+                <label class="form-label">対処方針</label>
+                <textarea name="managementPolicy" class="form-control" rows="3"></textarea>
+            </div>
+
+            <div class="card-section">
+                <h6>(4) サービス利用による生活機能の維持・改善の見通し</h6>
+                <div class="choice-group">
+                    <input type="radio" class="btn-check" name="servicePrognosis" id="sp0" value="期待できる">
+                    <label class="btn btn-outline-success" for="sp0">期待できる</label>
+                    <input type="radio" class="btn-check" name="servicePrognosis" id="sp1" value="期待できない">
+                    <label class="btn btn-outline-danger" for="sp1">期待できない</label>
+                    <input type="radio" class="btn-check" name="servicePrognosis" id="sp2" value="不明">
+                    <label class="btn btn-outline-secondary" for="sp2">不明</label>
+                </div>
+            </div>
+
+            <div class="card-section">
+                <h6>(5) 医学的管理の必要性</h6>
+                <div class="check-grid">
+                    <label><input type="checkbox" name="medicalManagement" value="訪問診療" class="form-check-input"> 訪問診療</label>
+                    <label><input type="checkbox" name="medicalManagement" value="訪問看護" class="form-check-input"> 訪問看護</label>
+                    <label><input type="checkbox" name="medicalManagement" value="訪問歯科診療" class="form-check-input"> 訪問歯科診療</label>
+                    <label><input type="checkbox" name="medicalManagement" value="訪問薬剤管理指導" class="form-check-input"> 訪問薬剤管理指導</label>
+                    <label><input type="checkbox" name="medicalManagement" value="訪問リハビリテーション" class="form-check-input"> 訪問リハ</label>
+                    <label><input type="checkbox" name="medicalManagement" value="短期入所療養介護" class="form-check-input"> 短期入所療養介護</label>
+                    <label><input type="checkbox" name="medicalManagement" value="訪問歯科衛生指導" class="form-check-input"> 訪問歯科衛生指導</label>
+                    <label><input type="checkbox" name="medicalManagement" value="訪問栄養食事指導" class="form-check-input"> 訪問栄養食事指導</label>
+                    <label><input type="checkbox" name="medicalManagement" value="通所リハビリテーション" class="form-check-input"> 通所リハ</label>
+                    <label><input type="checkbox" name="medicalManagement" value="その他" class="form-check-input"> その他</label>
+                </div>
+                <input type="text" name="medicalManagementOther" class="form-control mt-2" placeholder="その他の医療系サービス">
+            </div>
+
+            <div class="card-section">
+                <h6>(6) サービス提供時の医学的留意事項</h6>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="small fw-bold">血圧</label>
+                        <div class="d-flex gap-2 align-items-center">
+                            <div class="choice-group">
+                                <input type="radio" class="btn-check" name="precautionBP" id="bp0" value="特になし">
+                                <label class="btn btn-outline-secondary btn-sm" for="bp0">特になし</label>
+                                <input type="radio" class="btn-check" name="precautionBP" id="bp1" value="あり">
+                                <label class="btn btn-outline-secondary btn-sm" for="bp1">あり</label>
+                            </div>
+                            <input type="text" name="precautionBPDetail" class="form-control form-control-sm" placeholder="詳細">
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="small fw-bold">移動</label>
+                        <div class="d-flex gap-2 align-items-center">
+                            <div class="choice-group">
+                                <input type="radio" class="btn-check" name="precautionMove" id="mv0" value="特になし">
+                                <label class="btn btn-outline-secondary btn-sm" for="mv0">特になし</label>
+                                <input type="radio" class="btn-check" name="precautionMove" id="mv1" value="あり">
+                                <label class="btn btn-outline-secondary btn-sm" for="mv1">あり</label>
+                            </div>
+                            <input type="text" name="precautionMoveDetail" class="form-control form-control-sm" placeholder="詳細">
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="small fw-bold">摂食</label>
+                        <div class="d-flex gap-2 align-items-center">
+                            <div class="choice-group">
+                                <input type="radio" class="btn-check" name="precautionEat" id="et0" value="特になし">
+                                <label class="btn btn-outline-secondary btn-sm" for="et0">特になし</label>
+                                <input type="radio" class="btn-check" name="precautionEat" id="et1" value="あり">
+                                <label class="btn btn-outline-secondary btn-sm" for="et1">あり</label>
+                            </div>
+                            <input type="text" name="precautionEatDetail" class="form-control form-control-sm" placeholder="詳細">
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="small fw-bold">運動</label>
+                        <div class="d-flex gap-2 align-items-center">
+                            <div class="choice-group">
+                                <input type="radio" class="btn-check" name="precautionExercise" id="ex0" value="特になし">
+                                <label class="btn btn-outline-secondary btn-sm" for="ex0">特になし</label>
+                                <input type="radio" class="btn-check" name="precautionExercise" id="ex1" value="あり">
+                                <label class="btn btn-outline-secondary btn-sm" for="ex1">あり</label>
+                            </div>
+                            <input type="text" name="precautionExerciseDetail" class="form-control form-control-sm" placeholder="詳細">
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="small fw-bold">嚥下</label>
+                        <div class="d-flex gap-2 align-items-center">
+                            <div class="choice-group">
+                                <input type="radio" class="btn-check" name="precautionSwallow" id="sw0" value="特になし">
+                                <label class="btn btn-outline-secondary btn-sm" for="sw0">特になし</label>
+                                <input type="radio" class="btn-check" name="precautionSwallow" id="sw1" value="あり">
+                                <label class="btn btn-outline-secondary btn-sm" for="sw1">あり</label>
+                            </div>
+                            <input type="text" name="precautionSwallowDetail" class="form-control form-control-sm" placeholder="詳細">
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="small fw-bold">その他</label>
+                        <input type="text" name="precautionOther" class="form-control form-control-sm" placeholder="その他の留意事項">
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-section">
+                <h6>(7) 感染症の有無</h6>
+                <div class="choice-group mb-2">
+                    <input type="radio" class="btn-check" name="infection" id="inf0" value="無">
+                    <label class="btn btn-outline-success" for="inf0">無</label>
+                    <input type="radio" class="btn-check" name="infection" id="inf1" value="有" onclick="document.getElementById('infDetail').classList.remove('hidden')">
+                    <label class="btn btn-outline-danger" for="inf1">有</label>
+                    <input type="radio" class="btn-check" name="infection" id="inf2" value="不明">
+                    <label class="btn btn-outline-secondary" for="inf2">不明</label>
+                </div>
+                <input type="text" name="infectionDetail" id="infDetail" class="form-control hidden" placeholder="具体的に">
+            </div>
+
+            <!-- ===== 5. 特記すべき事項 ===== -->
+            <div class="section-title">5. 特記すべき事項</div>
+
+            <div class="card-section">
+                <textarea name="specialNotes" class="form-control" rows="5"
+                    placeholder="要介護認定及び介護サービス計画作成時に必要な医学的意見等"></textarea>
+            </div>
+
+            <!-- ===== 保存ボタン ===== -->
+            <div class="d-flex gap-3 mt-4" id="saveButtons">
+                <button type="button" class="btn btn-secondary btn-lg flex-fill fw-bold"
+                    onclick="save(true)">一時保存（下書き）</button>
+                <button type="button" class="btn btn-primary btn-lg flex-fill fw-bold"
+                    onclick="save(false)">保存 + PDF出力</button>
+            </div>
+
+        </div>
+    </form>
+
+    <!-- ===== MODALS ===== -->
+    <div class="modal fade" id="successModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title">処理完了</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center py-4">
+                    <p class="fs-5 mb-2" id="modalMsg">保存完了しました。</p>
+                    <p class="small text-muted" id="pdfMessage">PDFのダウンロードが開始されます。</p>
+                </div>
+                <div class="modal-footer justify-content-center">
+                    <button type="button" class="btn btn-success px-4" onclick="resetAndNew()">次の患者を入力</button>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">閉じる</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="confirmCopyModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">確認</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="copyModalMsg">この履歴の内容をコピーしますか？</p>
+                    <p class="text-danger small">※現在の入力内容は上書きされます</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">キャンセル</button>
+                    <button type="button" class="btn btn-primary" id="btnConfirmCopy">コピーする</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== SCRIPT ===== -->
+    <script>
+        // dr-extensionから渡された患者初期値（doGetでクエリパラメータをJSON化したもの）。
+        // クエリなしで開いた場合は {}。
+        var INITIAL_PATIENT = <?!= initialPatientJson ?>;
+
+        var allPatients = [];
+        var historyData = [];
+        var pendingCopyIndex = -1;
+
+        /* ---------- Init ---------- */
+        window.onload = function () {
+            document.getElementById('opinionDate').valueAsDate = new Date();
+            loadMaster();
+            document.getElementById('btnConfirmCopy').addEventListener('click', function () {
+                executeCopy(pendingCopyIndex);
+                bootstrap.Modal.getInstance(document.getElementById('confirmCopyModal')).hide();
+            });
+        };
+
+        /* ---------- Master Data ---------- */
+        function loadMaster() {
+            var msg = document.getElementById('statusMsg');
+            msg.innerText = "データ読み込み中...";
+            msg.className = "alert alert-warning text-center m-3";
+            google.script.run
+                .withSuccessHandler(function (response) {
+                    var data;
+                    try { data = (typeof response === 'string') ? JSON.parse(response) : response; }
+                    catch (e) { alert("データエラー"); return; }
+                    initApp(data);
+                })
+                .getMasterData();
+        }
+
+        function initApp(data) {
+            var msg = document.getElementById('statusMsg');
+            if (data.status === "ERROR") { msg.innerText = data.message; return; }
+            msg.classList.add('hidden');
+            document.getElementById('form').classList.remove('hidden');
+
+            // Doctors dropdown
+            var docSel = document.getElementById('doctorId');
+            docSel.innerHTML = '<option value="">選択...</option>';
+            (data.doctors || []).forEach(function (doc) {
+                docSel.add(new Option(doc.name, doc.id));
+            });
+
+            // Patients datalist
+            allPatients = data.patients || [];
+            var list = document.getElementById('patOptions');
+            list.innerHTML = '';
+            allPatients.forEach(function (p) {
+                var opt = document.createElement('option');
+                opt.value = p.name;
+                opt.setAttribute('data-id', p.id);
+                list.appendChild(opt);
+            });
+
+            // dr-extension からの初期値があれば適用
+            if (INITIAL_PATIENT && (INITIAL_PATIENT.digikarId || INITIAL_PATIENT.name)) {
+                applyInitialPatient(INITIAL_PATIENT);
+            }
+        }
+
+        /* ---------- Initial Patient (from dr-extension query) ---------- */
+        function applyInitialPatient(p) {
+            // 1) digikarIdが既存PatientsシートのDigikarPatientId列とマッチすれば、その患者を選択して履歴を表示
+            if (p.digikarId) {
+                var existing = allPatients.find(function (x) {
+                    return x.digikarId && String(x.digikarId) === String(p.digikarId);
+                });
+                if (existing) {
+                    document.getElementById('patInput').value = existing.name;
+                    handlePatInput();
+                    return;
+                }
+            }
+
+            // 2) マッチなし → 新規モード。空のフィールドのみ初期値を流し込む（手入力済み値は壊さない）
+            function setIfEmpty(id, val) {
+                if (!val) return;
+                var el = document.getElementById(id);
+                if (el && !el.value) el.value = val;
+            }
+            setIfEmpty('patInput', p.name);
+            setIfEmpty('patientKana', p.kana);
+            setIfEmpty('gender', p.gender);
+            setIfEmpty('birthEra', p.birthEra);
+            setIfEmpty('birthY', p.birthY);
+            setIfEmpty('birthM', p.birthM);
+            setIfEmpty('birthD', p.birthD);
+            setIfEmpty('age', p.age);
+            setIfEmpty('zip', p.zip);
+            setIfEmpty('address', p.address);
+            setIfEmpty('tel', p.tel);
+            setIfEmpty('insurerNo', p.insurerNo);
+            setIfEmpty('insuredNo', p.insuredNo);
+
+            // digikarIdをhiddenで保持し、saveRecord時にPatientsシートへ保存させる
+            if (p.digikarId) {
+                var hidden = document.getElementById('digikarIdHidden');
+                if (!hidden) {
+                    hidden = document.createElement('input');
+                    hidden.type = 'hidden';
+                    hidden.name = 'digikarId';
+                    hidden.id = 'digikarIdHidden';
+                    document.getElementById('form').appendChild(hidden);
+                }
+                hidden.value = String(p.digikarId);
+            }
+        }
+
+        /* ---------- Patient Select ---------- */
+        function handlePatInput() {
+            var inputVal = document.getElementById('patInput').value;
+            var list = document.getElementById('patOptions');
+            var hiddenId = document.getElementById('patIdHidden');
+            var foundId = '';
+            for (var i = 0; i < list.options.length; i++) {
+                if (list.options[i].value === inputVal) {
+                    foundId = list.options[i].getAttribute('data-id');
+                    break;
+                }
+            }
+            hiddenId.value = foundId;
+            if (foundId) {
+                var pat = allPatients.find(function (p) { return String(p.id) === String(foundId); });
+                if (pat) {
+                    if (pat.kana) document.getElementById('patientKana').value = pat.kana;
+                    if (pat.gender) document.getElementById('gender').value = pat.gender;
+                    if (pat.birthEra) document.getElementById('birthEra').value = pat.birthEra;
+                    if (pat.birthY) document.getElementById('birthY').value = pat.birthY;
+                    if (pat.birthM) document.getElementById('birthM').value = pat.birthM;
+                    if (pat.birthD) document.getElementById('birthD').value = pat.birthD;
+                    if (pat.age) document.getElementById('age').value = pat.age;
+                    if (pat.zip) document.getElementById('zip').value = pat.zip;
+                    if (pat.address) document.getElementById('address').value = pat.address;
+                    if (pat.tel) document.getElementById('tel').value = pat.tel;
+                    if (pat.insurerNo) document.getElementById('insurerNo').value = pat.insurerNo;
+                    if (pat.insuredNo) document.getElementById('insuredNo').value = pat.insuredNo;
+                }
+                loadHistory(foundId);
+            }
+        }
+
+        /* ---------- History ---------- */
+        function loadHistory(pid) {
+            var area = document.getElementById('histArea');
+            var box = document.getElementById('histBox');
+            area.classList.remove('hidden');
+            box.innerHTML = '<div class="text-muted small p-2">履歴読込中...</div>';
+            google.script.run.withSuccessHandler(function (res) {
+                var logs = (typeof res === 'string') ? JSON.parse(res) : res;
+                if (!logs || logs.length === 0) {
+                    box.innerHTML = '<div class="text-muted small p-2">過去の意見書はありません</div>';
+                    return;
+                }
+                historyData = logs;
+                box.innerHTML = logs.map(function (item, idx) {
+                    var draftBadge = item.isDraft ? '<span class="badge bg-secondary ms-1">下書き</span>' : '';
+                    var docLabel = item.detail && item.detail.doctorName ? '<span class="badge bg-info ms-1">' + escHtml(item.detail.doctorName) + '</span>' : '';
+                    var html = '<details class="hist-item"><summary class="hist-summary">'
+                        + item.date + ' ' + item.patientName + docLabel + draftBadge + '</summary>';
+                    html += '<div class="hist-detail">';
+                    if (item.isDraft) {
+                        html += '<button type="button" class="btn btn-sm btn-warning mb-2 w-100 fw-bold" '
+                            + 'onclick="showCopyModal(' + idx + ',true)">この下書きを編集する</button>';
+                    } else {
+                        html += '<button type="button" class="btn btn-sm btn-outline-dark mb-2 w-100" '
+                            + 'onclick="showCopyModal(' + idx + ',false)">コピーして入力</button>';
+                    }
+                    if (item.privateMemo) html += '<div class="memo-box">【メモ】 ' + escHtml(item.privateMemo) + '</div>';
+                    html += '<div class="small text-muted">' + escHtml(item.summary) + '</div>';
+                    html += '</div></details>';
+                    return html;
+                }).join('');
+            }).getHistory(pid);
+        }
+
+        function escHtml(s) {
+            if (!s) return '';
+            return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
+        /* ---------- Copy ---------- */
+        function showCopyModal(index, isEdit) {
+            pendingCopyIndex = index;
+            var msg = document.getElementById('copyModalMsg');
+            var btn = document.getElementById('btnConfirmCopy');
+            if (isEdit) {
+                msg.innerText = "この下書きを読み込んで編集しますか？";
+                btn.innerText = "編集する";
+                btn.className = "btn btn-warning fw-bold";
+            } else {
+                msg.innerText = "この履歴の内容をコピーしますか？";
+                btn.innerText = "コピーする";
+                btn.className = "btn btn-primary";
+            }
+            new bootstrap.Modal(document.getElementById('confirmCopyModal')).show();
+        }
+
+        function executeCopy(index) {
+            var item = historyData[index];
+            if (!item) return;
+            document.getElementById('recordId').value = item.isDraft ? item.id : "";
+            if (item.privateMemo) document.getElementById('privateMemo').value = item.privateMemo;
+            var d = item.detail || {};
+            for (var key in d) {
+                if (d[key]) setFormField(key, d[key]);
+            }
+        }
+
+        /* ---------- Form helpers ---------- */
+        function setFormField(name, value) {
+            var elements = document.getElementsByName(name);
+            if (elements.length === 0) return;
+            if (elements[0].type === 'checkbox') {
+                var values = value ? String(value).split(',').map(function (v) { return v.trim(); }) : [];
+                for (var i = 0; i < elements.length; i++) {
+                    elements[i].checked = values.indexOf(elements[i].value) >= 0;
+                }
+            } else if (elements[0].type === 'radio') {
+                for (var j = 0; j < elements.length; j++) {
+                    elements[j].checked = (elements[j].value === value);
+                }
+            } else {
+                elements[0].value = value || "";
+            }
+        }
+
+        /* ---------- Toggle functions ---------- */
+        function toggleOtherDept(show) {
+            document.getElementById('otherDeptList').classList.toggle('hidden', !show);
+        }
+
+        function toggleBPSD(show) {
+            document.getElementById('bpsdList').classList.toggle('hidden', !show);
+        }
+
+        function togglePsychNeuro(show) {
+            document.getElementById('psychNeuroDetail').classList.toggle('hidden', !show);
+        }
+
+        /* ---------- AI ---------- */
+        function fillFormWithAI() {
+            var memo = document.getElementById('privateMemo').value.trim();
+            if (!memo) { alert("サマリーを入力してください。"); return; }
+            var btn = document.getElementById('btnFullAI');
+            var orig = btn.innerText;
+            btn.disabled = true;
+            btn.innerText = "AIが解析中...";
+            google.script.run
+                .withSuccessHandler(function (data) {
+                    if (!data) return;
+                    for (var key in data) {
+                        if (data[key]) setFormField(key, data[key]);
+                    }
+                    // Show conditional sections
+                    if (data.bpsdNone === 'false' || data.bpsdNone === false) toggleBPSD(true);
+                    if (data.otherPsychNeuro === '有') togglePsychNeuro(true);
+                    if (data.stability === '不安定') document.getElementById('stabilityDetail').classList.remove('hidden');
+                    if (data.otherDeptVisit === '有') toggleOtherDept(true);
+                    if (data.infection === '有') document.getElementById('infDetail').classList.remove('hidden');
+                    btn.disabled = false;
+                    btn.innerText = orig;
+                })
+                .withFailureHandler(function (err) {
+                    alert("AI解析エラー: " + err.message);
+                    btn.disabled = false;
+                    btn.innerText = orig;
+                })
+                .getAIFormData(memo);
+        }
+
+        /* ---------- Save ---------- */
+        function save(isDraft) {
+            var patName = document.getElementById('patInput').value;
+            if (!patName) { alert("患者名を入力してください。"); return; }
+            if (!isDraft && !document.getElementById('doctorId').value) {
+                alert("記入医師を選択してください。"); return;
+            }
+            if (!isDraft && !confirm("保存してPDFを出力しますか？")) return;
+
+            var btns = document.querySelectorAll('#saveButtons button');
+            btns.forEach(function (b) { b.disabled = true; });
+
+            var formEl = document.getElementById('form');
+            var formData = {};
+            var fd = new FormData(formEl);
+            var keys = [];
+            fd.forEach(function (val, key) { if (keys.indexOf(key) < 0) keys.push(key); });
+            keys.forEach(function (key) {
+                var vals = fd.getAll(key);
+                formData[key] = vals.length > 1 ? vals.join(', ') : vals[0];
+            });
+            formData.isDraft = isDraft;
+            formData.patientName = patName;
+
+            google.script.run
+                .withSuccessHandler(function (r) {
+                    var res = JSON.parse(r);
+                    if (res.status === "SUCCESS") {
+                        if (res.pdfBase64) {
+                            var link = document.createElement('a');
+                            link.href = "data:application/pdf;base64," + res.pdfBase64;
+                            link.download = res.fileName;
+                            document.body.appendChild(link);
+                            link.click();
+                            document.body.removeChild(link);
+                        }
+                        document.getElementById('modalMsg').innerText = res.message;
+                        document.getElementById('pdfMessage').style.display = isDraft ? 'none' : 'block';
+                        if (res.id) document.getElementById('recordId').value = res.id;
+                        new bootstrap.Modal(document.getElementById('successModal')).show();
+                    } else {
+                        alert(res.message);
+                    }
+                    btns.forEach(function (b) { b.disabled = false; });
+                })
+                .withFailureHandler(function (e) {
+                    alert("保存エラー: " + e.message);
+                    btns.forEach(function (b) { b.disabled = false; });
+                })
+                .saveRecord(formData);
+        }
+
+        /* ---------- Reset ---------- */
+        function resetAndNew() {
+            bootstrap.Modal.getInstance(document.getElementById('successModal')).hide();
+            document.getElementById('form').reset();
+            document.getElementById('opinionDate').valueAsDate = new Date();
+            document.getElementById('recordId').value = '';
+            document.getElementById('patIdHidden').value = '';
+            document.getElementById('doctorId').selectedIndex = 0;
+            document.getElementById('histArea').classList.add('hidden');
+            ['stabilityDetail', 'otherDeptList', 'otherDeptOther',
+             'bpsdList', 'bpsdOther', 'psychNeuroDetail', 'infDetail'].forEach(function(id) {
+                var el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<style>
+:root { --c-primary: #1e6f5c; --c-primary-light: #d1fae5; --c-bg: #f1f5f9; --c-card: #fff; --c-border: #e2e8f0; --c-text: #1e293b; --c-muted: #64748b; }
+body { margin:0; padding:0; background:var(--c-bg); font-family:"Helvetica Neue",Arial,"Hiragino Kaku Gothic ProN",sans-serif; color:var(--c-text); }
+.app-header { background:var(--c-primary); color:#fff; padding:12px 20px; display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; z-index:100; }
+.main-container { max-width:900px; margin:0 auto; padding:16px 16px 60px; }
+.card-section { background:var(--c-card); border:1px solid var(--c-border); border-radius:10px; padding:20px; margin-bottom:16px; }
+.card-section h6 { font-weight:700; color:var(--c-primary); margin-bottom:16px; padding-bottom:8px; border-bottom:2px solid var(--c-primary-light); }
+.section-title { background:var(--c-primary); color:#fff; padding:8px 16px; border-radius:6px; font-weight:700; margin-bottom:16px; }
+.choice-group { display:flex; flex-wrap:wrap; gap:6px; }
+.choice-group label { flex:1 1 auto; min-width:60px; text-align:center; }
+.btn-ai { background:#7c3aed; color:#fff; border:none; }
+.btn-ai:hover { background:#6d28d9; color:#fff; }
+.hidden { display:none !important; }
+.hist-item { border-bottom:1px solid var(--c-border); padding:10px 0; }
+.hist-item:last-child { border-bottom:none; }
+.hist-summary { cursor:pointer; font-weight:600; list-style:none; }
+.hist-summary::-webkit-details-marker { display:none; }
+.hist-detail { margin-top:10px; padding:12px; background:#f8fafc; border-radius:6px; font-size:0.9em; }
+.memo-box { background:#fefce8; border:1px solid #fde68a; padding:8px; border-radius:4px; margin-bottom:8px; color:#92400e; font-weight:600; font-size:0.9em; }
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <h4 style="margin:0;font-weight:700;">訪問看護指示書作成</h4>
+  <button class="btn btn-sm btn-outline-light" onclick="loadMaster()">↻ データ再読込</button>
+</div>
+
+<div id="statusMsg" class="alert alert-info text-center m-3">システム準備中...</div>
+
+<form id="form" onsubmit="return false;" class="hidden">
+<div class="main-container">
+
+<!-- 患者情報 -->
+<div class="card-section">
+  <h6>患者情報</h6>
+  <div class="row g-3">
+    <div class="col-md-6">
+      <label class="form-label">患者名</label>
+      <input class="form-control" list="patOptions" id="patInput" name="patientName" placeholder="名前を入力または選択" onchange="handlePatInput()" required>
+      <datalist id="patOptions"></datalist>
+      <input type="hidden" name="patientId" id="patIdHidden">
+      <input type="hidden" name="recordId" id="recordId">
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">ふりがな</label>
+      <input type="text" name="patientKana" id="patientKana" class="form-control">
+    </div>
+    <div class="col-4 col-md-2">
+      <label class="form-label">性別</label>
+      <select name="gender" id="gender" class="form-select">
+        <option value="">-</option><option value="男">男</option><option value="女">女</option>
+      </select>
+    </div>
+    <div class="col-8 col-md-4">
+      <label class="form-label">生年月日</label>
+      <div class="d-flex gap-1 align-items-center">
+        <select name="birthEra" id="birthEra" class="form-select" style="width:80px;">
+          <option value="">-</option><option value="明治">明</option><option value="大正">大</option>
+          <option value="昭和">昭</option><option value="平成">平</option><option value="令和">令</option>
+        </select>
+        <input type="number" name="birthY" id="birthY" class="form-control" style="width:60px;" placeholder="年">年
+        <input type="number" name="birthM" id="birthM" class="form-control" style="width:55px;" placeholder="月">月
+        <input type="number" name="birthD" id="birthD" class="form-control" style="width:55px;" placeholder="日">日
+      </div>
+    </div>
+    <div class="col-4 col-md-2"><label class="form-label">年齢</label><input type="number" name="age" id="age" class="form-control" placeholder="歳"></div>
+    <div class="col-md-3"><label class="form-label">〒</label><input type="text" name="zip" id="zip" class="form-control" placeholder="000-0000"></div>
+    <div class="col-md-6"><label class="form-label">住所</label><input type="text" name="address" id="address" class="form-control"></div>
+    <div class="col-md-3"><label class="form-label">連絡先</label><input type="text" name="tel" id="tel" class="form-control"></div>
+  </div>
+</div>
+
+<!-- 履歴 -->
+<div id="histArea" class="card-section hidden">
+  <h6>過去の指示書</h6>
+  <div id="histBox" style="max-height:300px;overflow-y:auto;border:1px solid var(--c-border);border-radius:6px;padding:8px;"></div>
+</div>
+
+<!-- 指示書情報 -->
+<div class="card-section">
+  <h6>指示書情報</h6>
+  <div class="row g-3">
+    <div class="col-md-6">
+      <label class="form-label">記入医師</label>
+      <select name="doctorId" id="doctorId" class="form-select" required><option value="">選択...</option></select>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">訪問看護ステーション名</label>
+      <input type="text" name="vnStationName" class="form-control" placeholder="例：○○訪問看護ステーション">
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">訪問看護指示期間（自）</label>
+      <input type="date" name="vnFrom" id="vnFrom" class="form-control" onchange="autoCalcVnTo()">
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">訪問看護指示期間（至）</label>
+      <input type="date" name="vnTo" id="vnTo" class="form-control">
+      <div class="form-text">最長6ヶ月</div>
+    </div>
+    <div class="col-md-6"><label class="form-label">点滴注射指示期間（自）</label><input type="date" name="ivFrom" class="form-control"></div>
+    <div class="col-md-6"><label class="form-label">点滴注射指示期間（至）</label><input type="date" name="ivTo" class="form-control"></div>
+  </div>
+</div>
+
+<!-- AI -->
+<div class="card-section">
+  <h6>AI自動入力 / メモ</h6>
+  <textarea name="privateMemo" id="privateMemo" class="form-control" rows="6" placeholder="患者サマリー（例：80歳男性、脳梗塞後遺症で右片麻痺。経管栄養。週3回訪問看護で胃瘻管理を依頼予定。）"></textarea>
+  <div class="d-flex gap-2 mt-3 justify-content-end">
+    <button type="button" class="btn btn-ai" onclick="fillFormWithAI()">AIで一括入力</button>
+  </div>
+</div>
+
+<!-- 主たる傷病名 -->
+<div class="section-title">1. 主たる傷病名</div>
+<div class="card-section">
+  <div class="row g-3">
+    <div class="col-md-12"><label class="form-label">(1) 傷病名1</label><input type="text" name="primaryDiagnosis1" class="form-control"></div>
+    <div class="col-md-12"><label class="form-label">(2) 傷病名2</label><input type="text" name="primaryDiagnosis2" class="form-control"></div>
+    <div class="col-md-12"><label class="form-label">(3) 傷病名3</label><input type="text" name="primaryDiagnosis3" class="form-control"></div>
+  </div>
+</div>
+
+<!-- 現在の状況 -->
+<div class="section-title">2. 現在の状況</div>
+<div class="card-section">
+  <div class="row g-3">
+    <div class="col-12">
+      <label class="form-label">病状・治療状況</label>
+      <textarea name="currentStatus" class="form-control" rows="3"></textarea>
+    </div>
+    <div class="col-12">
+      <label class="form-label">投与中の薬剤の用量・用法</label>
+      <textarea name="medications" class="form-control" rows="3" placeholder="1行1薬剤を推奨"></textarea>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">寝たきり度</label>
+      <select name="bedridden" class="form-select">
+        <option value="">-</option>
+        <option>J1</option><option>J2</option><option>A1</option><option>A2</option>
+        <option>B1</option><option>B2</option><option>C1</option><option>C2</option>
+      </select>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">認知症の状況</label>
+      <select name="dementia" class="form-select">
+        <option value="">-</option><option>なし</option>
+        <option>I</option><option>IIa</option><option>IIb</option>
+        <option>IIIa</option><option>IIIb</option><option>IV</option><option>M</option>
+      </select>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">要介護認定</label>
+      <select name="careLevel" class="form-select">
+        <option value="">-</option>
+        <option>未認定</option>
+        <option>要支援1</option><option>要支援2</option>
+        <option>要介護1</option><option>要介護2</option><option>要介護3</option>
+        <option>要介護4</option><option>要介護5</option>
+      </select>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">褥瘡の深さ</label>
+      <input type="text" name="bedsore" class="form-control" placeholder="例：なし / DESIGN-R2020 D3 / NPUAP III度">
+    </div>
+    <div class="col-12">
+      <label class="form-label">装着・使用医療機器（自由記述）</label>
+      <textarea name="devices" class="form-control" rows="2" placeholder="例：酸素療法（2L/min）、経管栄養（胃瘻：18Fr、月1回交換）"></textarea>
+    </div>
+  </div>
+</div>
+
+<!-- 留意事項及び指示事項 -->
+<div class="section-title">3. 留意事項及び指示事項</div>
+<div class="card-section">
+  <div class="row g-3">
+    <div class="col-12"><label class="form-label">I. 療養生活指導上の留意事項</label><textarea name="careNotesI" class="form-control" rows="3"></textarea></div>
+    <div class="col-12"><label class="form-label">II. リハビリテーション内容</label><textarea name="rehabContent" class="form-control" rows="2" placeholder="例：1日40分を週3回、PT・OTによる関節可動域訓練"></textarea></div>
+    <div class="col-12"><label class="form-label">III. 褥瘡の処置等</label><textarea name="bedsoreCare" class="form-control" rows="2"></textarea></div>
+    <div class="col-12"><label class="form-label">IV. 装着・使用医療機器等の操作援助・管理</label><textarea name="deviceManagement" class="form-control" rows="2"></textarea></div>
+    <div class="col-12"><label class="form-label">V. その他</label><textarea name="otherNotes" class="form-control" rows="2"></textarea></div>
+  </div>
+</div>
+
+<!-- 点滴指示 -->
+<div class="section-title">4. 在宅患者訪問点滴注射に関する指示</div>
+<div class="card-section">
+  <textarea name="ivInstructions" class="form-control" rows="3" placeholder="投与薬剤・投与量・投与方法等"></textarea>
+</div>
+
+<!-- 緊急・特記 -->
+<div class="section-title">5. 緊急時・特記</div>
+<div class="card-section">
+  <div class="row g-3">
+    <div class="col-12"><label class="form-label">緊急時の連絡先</label><input type="text" name="emergencyContact" class="form-control" value="〇〇内科クリニック 03-0000-0000（24時間対応）"></div>
+    <div class="col-12"><label class="form-label">不在時の対応方法</label><textarea name="absenceResponse" class="form-control" rows="2"></textarea></div>
+    <div class="col-12"><label class="form-label">特記すべき留意事項</label><textarea name="specialNotes" class="form-control" rows="3" placeholder="薬の相互作用・副作用・薬物アレルギー等"></textarea></div>
+  </div>
+</div>
+
+<!-- 保存ボタン -->
+<div class="d-flex gap-2 mt-4 justify-content-end">
+  <button type="button" class="btn btn-outline-secondary" onclick="submitForm(true)">下書き保存</button>
+  <button type="button" class="btn btn-primary" onclick="submitForm(false)">保存 + PDF出力</button>
+</div>
+
+</div>
+</form>
+
+<!-- ===== コピー確認モーダル ===== -->
+<div class="modal fade" id="confirmCopyModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">過去の指示書をコピー</h5></div>
+      <div class="modal-body">過去の内容を現在のフォームにコピーします。よろしいですか？</div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">キャンセル</button>
+        <button type="button" class="btn btn-primary" id="btnConfirmCopy">コピー</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+var INITIAL_PATIENT = <?!= initialPatientJson ?>;
+var allPatients = [];
+var historyData = [];
+var pendingCopyIndex = -1;
+
+window.onload = function() {
+  loadMaster();
+  document.getElementById('btnConfirmCopy').addEventListener('click', function() {
+    executeCopy(pendingCopyIndex);
+    bootstrap.Modal.getInstance(document.getElementById('confirmCopyModal')).hide();
+  });
+};
+
+function loadMaster() {
+  var msg = document.getElementById('statusMsg');
+  msg.innerText = "データ読み込み中...";
+  msg.className = "alert alert-warning text-center m-3";
+  google.script.run.withSuccessHandler(function(response) {
+    var data;
+    try { data = (typeof response === 'string') ? JSON.parse(response) : response; }
+    catch(e) { alert("データエラー"); return; }
+    initApp(data);
+  }).getMasterData();
+}
+
+function initApp(data) {
+  var msg = document.getElementById('statusMsg');
+  if (data.status === "ERROR") { msg.innerText = data.message; return; }
+  msg.classList.add('hidden');
+  document.getElementById('form').classList.remove('hidden');
+  var docSel = document.getElementById('doctorId');
+  docSel.innerHTML = '<option value="">選択...</option>';
+  (data.doctors || []).forEach(function(doc) { docSel.add(new Option(doc.name, doc.id)); });
+  allPatients = data.patients || [];
+  var list = document.getElementById('patOptions');
+  list.innerHTML = '';
+  allPatients.forEach(function(p) {
+    var opt = document.createElement('option');
+    opt.value = p.name; opt.setAttribute('data-id', p.id);
+    list.appendChild(opt);
+  });
+  if (INITIAL_PATIENT && (INITIAL_PATIENT.digikarId || INITIAL_PATIENT.name)) {
+    applyInitialPatient(INITIAL_PATIENT);
+  }
+}
+
+function applyInitialPatient(p) {
+  if (p.digikarId) {
+    var existing = allPatients.find(function(x) { return x.digikarId && String(x.digikarId) === String(p.digikarId); });
+    if (existing) {
+      document.getElementById('patInput').value = existing.name;
+      handlePatInput();
+      return;
+    }
+  }
+  function setIfEmpty(id, val) { if (!val) return; var el = document.getElementById(id); if (el && !el.value) el.value = val; }
+  setIfEmpty('patInput', p.name); setIfEmpty('patientKana', p.kana); setIfEmpty('gender', p.gender);
+  setIfEmpty('birthEra', p.birthEra); setIfEmpty('birthY', p.birthY); setIfEmpty('birthM', p.birthM);
+  setIfEmpty('birthD', p.birthD); setIfEmpty('age', p.age); setIfEmpty('zip', p.zip);
+  setIfEmpty('address', p.address); setIfEmpty('tel', p.tel);
+  if (p.digikarId) {
+    var hidden = document.getElementById('digikarIdHidden');
+    if (!hidden) {
+      hidden = document.createElement('input');
+      hidden.type='hidden'; hidden.name='digikarId'; hidden.id='digikarIdHidden';
+      document.getElementById('form').appendChild(hidden);
+    }
+    hidden.value = String(p.digikarId);
+  }
+}
+
+function handlePatInput() {
+  var inputVal = document.getElementById('patInput').value;
+  var list = document.getElementById('patOptions');
+  var hiddenId = document.getElementById('patIdHidden');
+  var foundId = '';
+  for (var i = 0; i < list.options.length; i++) {
+    if (list.options[i].value === inputVal) { foundId = list.options[i].getAttribute('data-id'); break; }
+  }
+  hiddenId.value = foundId;
+  if (foundId) {
+    var pat = allPatients.find(function(p) { return String(p.id) === String(foundId); });
+    if (pat) {
+      ['kana','gender','birthEra','birthY','birthM','birthD','age','zip','address','tel'].forEach(function(k) {
+        var id = (k === 'kana') ? 'patientKana' : k;
+        if (pat[k]) document.getElementById(id).value = pat[k];
+      });
+    }
+    loadHistory(foundId);
+  }
+}
+
+function loadHistory(pid) {
+  var area = document.getElementById('histArea');
+  var box = document.getElementById('histBox');
+  area.classList.remove('hidden');
+  box.innerHTML = '<div class="text-muted small p-2">履歴読込中...</div>';
+  google.script.run.withSuccessHandler(function(res) {
+    var logs = (typeof res === 'string') ? JSON.parse(res) : res;
+    if (!logs || logs.length === 0) {
+      box.innerHTML = '<div class="text-muted small p-2">過去の指示書はありません</div>';
+      return;
+    }
+    historyData = logs;
+    box.innerHTML = logs.map(function(item, idx) {
+      var draftBadge = item.isDraft ? '<span class="badge bg-secondary ms-1">下書き</span>' : '';
+      var docLabel = item.detail && item.detail.doctorName ? '<span class="badge bg-info ms-1">' + escHtml(item.detail.doctorName) + '</span>' : '';
+      var html = '<details class="hist-item"><summary class="hist-summary">'
+        + item.date + ' ' + item.patientName + docLabel + draftBadge + '</summary>';
+      html += '<div class="hist-detail">';
+      if (item.isDraft) {
+        html += '<button type="button" class="btn btn-sm btn-warning mb-2 w-100 fw-bold" onclick="showCopyModal(' + idx + ',true)">この下書きを編集する</button>';
+      } else {
+        html += '<button type="button" class="btn btn-sm btn-outline-dark mb-2 w-100" onclick="showCopyModal(' + idx + ',false)">コピーして入力</button>';
+      }
+      if (item.privateMemo) html += '<div class="memo-box">【メモ】 ' + escHtml(item.privateMemo) + '</div>';
+      html += '<div class="small text-muted">' + escHtml(item.summary) + '</div>';
+      html += '</div></details>';
+      return html;
+    }).join('');
+  }).getHistory(pid);
+}
+
+function escHtml(s) { if (!s) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function showCopyModal(idx, isEdit) {
+  pendingCopyIndex = idx;
+  document.querySelector('#confirmCopyModal .modal-body').innerText = isEdit
+    ? 'この下書きを編集モードで開きますか？' : '過去の内容をコピーしますか？';
+  new bootstrap.Modal(document.getElementById('confirmCopyModal')).show();
+}
+
+function executeCopy(idx) {
+  if (idx < 0 || !historyData[idx]) return;
+  var item = historyData[idx];
+  var detail = item.detail || {};
+  Object.keys(detail).forEach(function(k) {
+    var els = document.getElementsByName(k);
+    for (var i = 0; i < els.length; i++) {
+      if (els[i].type === 'radio' || els[i].type === 'checkbox') {
+        els[i].checked = (els[i].value === detail[k]);
+      } else { els[i].value = detail[k]; }
+    }
+  });
+  if (item.isDraft) document.getElementById('recordId').value = item.id;
+}
+
+function autoCalcVnTo() {
+  var fromV = document.getElementById('vnFrom').value;
+  var toEl = document.getElementById('vnTo');
+  if (!fromV || toEl.value) return;
+  var d = new Date(fromV);
+  d.setMonth(d.getMonth() + 6); d.setDate(d.getDate() - 1);
+  toEl.value = d.toISOString().substr(0, 10);
+}
+
+function fillFormWithAI() {
+  var memo = document.getElementById('privateMemo').value.trim();
+  if (!memo) { alert('メモ欄に患者サマリーを入力してください'); return; }
+  var btn = event.target;
+  btn.disabled = true; btn.innerText = 'AI処理中...';
+  google.script.run
+    .withSuccessHandler(function(data) {
+      if (typeof data === 'string') { try { data = JSON.parse(data); } catch(e) { alert('AI応答エラー'); btn.disabled=false; btn.innerText='AIで一括入力'; return; } }
+      Object.keys(data).forEach(function(k) {
+        var els = document.getElementsByName(k);
+        for (var i = 0; i < els.length; i++) {
+          if (els[i].type !== 'radio' && els[i].type !== 'checkbox') els[i].value = data[k];
+        }
+      });
+      btn.disabled = false; btn.innerText = 'AIで一括入力';
+    })
+    .withFailureHandler(function(err) { alert('AI失敗: ' + err.message); btn.disabled=false; btn.innerText='AIで一括入力'; })
+    .getAIFormData(memo);
+}
+
+function submitForm(isDraft) {
+  var form = document.getElementById('form');
+  var formData = {};
+  var elements = form.elements;
+  for (var i = 0; i < elements.length; i++) {
+    var el = elements[i]; if (!el.name) continue;
+    if (el.type === 'radio' || el.type === 'checkbox') {
+      if (el.checked) {
+        if (formData[el.name]) formData[el.name] += ',' + el.value;
+        else formData[el.name] = el.value;
+      }
+    } else { formData[el.name] = el.value; }
+  }
+  formData.isDraft = isDraft;
+  var btn = event.target; btn.disabled = true;
+  google.script.run
+    .withSuccessHandler(function(res) {
+      var r = (typeof res === 'string') ? JSON.parse(res) : res;
+      if (r.status === 'SUCCESS') {
+        alert(r.message);
+        if (r.pdfBase64) {
+          var link = document.createElement('a');
+          link.href = 'data:application/pdf;base64,' + r.pdfBase64;
+          link.download = r.fileName;
+          link.click();
+        }
+      } else { alert(r.message); }
+      btn.disabled = false;
+    })
+    .withFailureHandler(function(err) { alert('保存失敗: ' + err.message); btn.disabled=false; })
+    .saveRecord(formData);
+}
+</script>
+
+</body>
+</html>

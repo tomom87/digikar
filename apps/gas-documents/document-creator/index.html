@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<style>
+:root { --c-primary: #1e6f5c; --c-primary-light: #d1fae5; --c-bg: #f1f5f9; --c-card: #fff; --c-border: #e2e8f0; --c-text: #1e293b; }
+body { margin:0; padding:0; background:var(--c-bg); font-family:"Helvetica Neue",Arial,"Hiragino Kaku Gothic ProN",sans-serif; color:var(--c-text); }
+.app-header { background:var(--c-primary); color:#fff; padding:12px 20px; display:flex; justify-content:space-between; align-items:center; }
+.app-header h4 { margin:0; font-weight:700; }
+.main-container { max-width:780px; margin:0 auto; padding:16px; }
+.card-section { background:var(--c-card); border:1px solid var(--c-border); border-radius:10px; padding:20px; margin-bottom:14px; }
+.card-section h6 { font-weight:700; color:var(--c-primary); margin-bottom:14px; padding-bottom:6px; border-bottom:2px solid var(--c-primary-light); }
+.hidden { display:none !important; }
+.hist-item { padding:8px 10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; margin-bottom:6px; font-size:0.88em; display:flex; justify-content:space-between; align-items:center; }
+.hist-item a { color:#1e6f5c; text-decoration:none; font-weight:600; }
+.hist-item a:hover { text-decoration:underline; }
+.doc-type-badge { display:inline-block; padding:2px 8px; border-radius:4px; font-size:0.75em; font-weight:700; background:#1e6f5c; color:#fff; margin-right:6px; }
+.success-box { padding:14px; background:#e8f5e9; border:1px solid #a5d6a7; border-radius:6px; margin-top:12px; color:#1b5e20; }
+.success-box a { color:#1e6f5c; font-weight:700; }
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <h4>書類作成 — 〇〇内科クリニック</h4>
+  <div>
+    <span class="doc-type-badge" id="docTypeBadge">主治医意見書</span>
+    <button class="btn btn-sm btn-outline-light" onclick="loadMaster()">↻ 再読込</button>
+  </div>
+</div>
+
+<div id="statusMsg" class="alert alert-info text-center m-3">読み込み中...</div>
+
+<form id="form" onsubmit="return false;" class="hidden">
+<div class="main-container">
+
+  <!-- 様式選択 -->
+  <div class="card-section">
+    <h6>書類タイプ</h6>
+    <div class="row g-2">
+      <div class="col-md-7">
+        <select name="docType" id="docTypeSel" class="form-select" onchange="onDocTypeChange()">
+          <option value="shujii">主治医意見書</option>
+          <option value="vnOrder">訪問看護指示書</option>
+          <option value="lifestyleInit">生活習慣病療養計画書（初回）</option>
+          <option value="lifestyleCont">生活習慣病療養計画書（継続）</option>
+        </select>
+      </div>
+      <div class="col-md-5 hidden" id="visitCountWrap">
+        <div class="input-group">
+          <span class="input-group-text">回数</span>
+          <input type="number" name="visitCount" class="form-control" min="1" placeholder="例：2">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 患者情報 -->
+  <div class="card-section">
+    <h6>患者情報</h6>
+    <div class="row g-2">
+      <div class="col-md-6">
+        <label class="form-label small mb-0">患者名 <span class="text-danger">*</span></label>
+        <input class="form-control" list="patOptions" id="patInput" name="patientName" onchange="handlePatInput()" required>
+        <datalist id="patOptions"></datalist>
+        <input type="hidden" name="patientId" id="patIdHidden">
+        <input type="hidden" name="digikarId" id="digikarIdHidden">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small mb-0">ふりがな</label>
+        <input type="text" name="patientKana" id="patientKana" class="form-control">
+      </div>
+      <div class="col-4 col-md-2">
+        <label class="form-label small mb-0">性別</label>
+        <select name="gender" id="gender" class="form-select">
+          <option value="">-</option><option value="男">男</option><option value="女">女</option>
+        </select>
+      </div>
+      <div class="col-8 col-md-6">
+        <label class="form-label small mb-0">生年月日</label>
+        <div class="d-flex gap-1 align-items-center">
+          <select name="birthEra" id="birthEra" class="form-select" style="width:70px;">
+            <option value="">-</option><option value="明治">明</option><option value="大正">大</option>
+            <option value="昭和">昭</option><option value="平成">平</option><option value="令和">令</option>
+          </select>
+          <input type="number" name="birthY" id="birthY" class="form-control" style="width:60px;" placeholder="年">
+          <input type="number" name="birthM" id="birthM" class="form-control" style="width:55px;" placeholder="月">
+          <input type="number" name="birthD" id="birthD" class="form-control" style="width:55px;" placeholder="日">
+        </div>
+      </div>
+      <div class="col-4 col-md-2">
+        <label class="form-label small mb-0">年齢</label>
+        <input type="number" name="age" id="age" class="form-control">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small mb-0">〒</label>
+        <input type="text" name="zip" id="zip" class="form-control" placeholder="000-0000">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small mb-0">住所</label>
+        <input type="text" name="address" id="address" class="form-control">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small mb-0">連絡先</label>
+        <input type="text" name="tel" id="tel" class="form-control">
+      </div>
+    </div>
+  </div>
+
+  <!-- 訪問看護指示書 専用フィールド -->
+  <div class="card-section hidden" id="vnFields">
+    <h6>指示期間（訪問看護指示書のみ）</h6>
+    <div class="row g-2">
+      <div class="col-md-6">
+        <label class="form-label small mb-0">訪問看護指示期間（自）</label>
+        <input type="date" name="vnFrom" id="vnFrom" class="form-control" onchange="autoCalcVnTo()">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small mb-0">訪問看護指示期間（至）<span class="text-muted small">（自動：6ヶ月後）</span></label>
+        <input type="date" name="vnTo" id="vnTo" class="form-control">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small mb-0">点滴注射指示期間（自）</label>
+        <input type="date" name="ivFrom" class="form-control">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small mb-0">点滴注射指示期間（至）</label>
+        <input type="date" name="ivTo" class="form-control">
+      </div>
+    </div>
+    <div class="form-text mt-2">空欄の場合はテンプレートの初期値（令和　　年　　月　　日）が残ります。</div>
+  </div>
+
+  <!-- 記入医師 -->
+  <div class="card-section">
+    <h6>記入医師</h6>
+    <select name="doctorId" id="doctorId" class="form-select" required>
+      <option value="">選択...</option>
+    </select>
+  </div>
+
+  <!-- 履歴 -->
+  <div class="card-section hidden" id="histArea">
+    <h6>過去のPDF（同患者・同書類）</h6>
+    <div id="histBox"></div>
+  </div>
+
+  <!-- 操作 -->
+  <div class="d-grid gap-2">
+    <button type="button" class="btn btn-primary btn-lg" onclick="openSheet()">📄 シートを開く（編集 → ★PDF出力）</button>
+    <div class="form-text text-center">
+      初回はテンプレートをコピーして患者情報を埋め込みます。<br>
+      2回目以降は前回の最終版が表示され、日付だけ今日に更新されます。<br>
+      シート上で編集後、メニュー「<strong>★PDF出力</strong>」でPDFをダウンロード。
+    </div>
+  </div>
+
+  <!-- 結果表示 -->
+  <div id="resultBox" class="hidden"></div>
+
+</div>
+</form>
+
+<script>
+var INITIAL = <?!= initialPatientJson ?>;
+var INITIAL_DOCTYPE = '<?= docType ?>';
+var DOC_LABELS = {
+  shujii: '主治医意見書',
+  vnOrder: '訪問看護指示書',
+  lifestyleInit: '生活習慣病療養計画書（初回）',
+  lifestyleCont: '生活習慣病療養計画書（継続）'
+};
+var allPatients = [];
+
+window.onload = function () {
+  // docType をURLクエリ→セレクタに反映
+  if (DOC_LABELS[INITIAL_DOCTYPE]) {
+    document.getElementById('docTypeSel').value = INITIAL_DOCTYPE;
+    onDocTypeChange();
+  }
+  loadMaster();
+};
+
+function onDocTypeChange() {
+  var t = document.getElementById('docTypeSel').value;
+  document.getElementById('docTypeBadge').textContent = DOC_LABELS[t] || t;
+  // 訪問看護指示書 のみ専用フィールド表示
+  document.getElementById('vnFields').classList.toggle('hidden', t !== 'vnOrder');
+  // 継続のみ「回数」表示
+  document.getElementById('visitCountWrap').classList.toggle('hidden', t !== 'lifestyleCont');
+  // 患者選択時に履歴をリロード
+  var pid = document.getElementById('patIdHidden').value;
+  if (pid) loadHistory(pid, t);
+  else document.getElementById('histArea').classList.add('hidden');
+}
+
+function loadMaster() {
+  var msg = document.getElementById('statusMsg');
+  msg.innerText = "読み込み中...";
+  msg.className = "alert alert-warning text-center m-3";
+  google.script.run.withSuccessHandler(function (response) {
+    var data;
+    try { data = (typeof response === 'string') ? JSON.parse(response) : response; }
+    catch (e) { msg.innerText = "データ解析エラー"; return; }
+    initApp(data);
+  }).getMasterData();
+}
+
+function initApp(data) {
+  var msg = document.getElementById('statusMsg');
+  if (data.status === 'ERROR') { msg.innerText = data.message; return; }
+  msg.classList.add('hidden');
+  document.getElementById('form').classList.remove('hidden');
+
+  var docSel = document.getElementById('doctorId');
+  docSel.innerHTML = '<option value="">選択...</option>';
+  (data.doctors || []).forEach(function (d) { docSel.add(new Option(d.name, d.id)); });
+
+  allPatients = data.patients || [];
+  var list = document.getElementById('patOptions');
+  list.innerHTML = '';
+  allPatients.forEach(function (p) {
+    var opt = document.createElement('option');
+    opt.value = p.name;
+    opt.setAttribute('data-id', p.id);
+    list.appendChild(opt);
+  });
+
+  // dr-extension からの初期値があれば適用
+  if (INITIAL && (INITIAL.digikarId || INITIAL.name || INITIAL.patientName)) {
+    applyInitial(INITIAL);
+  }
+}
+
+function applyInitial(p) {
+  // digikarId で既存マッチ → 患者選択へ
+  if (p.digikarId) {
+    var existing = allPatients.find(function (x) { return x.digikarId && String(x.digikarId) === String(p.digikarId); });
+    if (existing) {
+      document.getElementById('patInput').value = existing.name;
+      handlePatInput();
+      return;
+    }
+    document.getElementById('digikarIdHidden').value = String(p.digikarId);
+  }
+  function setIfEmpty(id, val) { if (!val) return; var el = document.getElementById(id); if (el && !el.value) el.value = val; }
+  // dr-extension は name= で送ってくるので両対応
+  setIfEmpty('patInput', p.name || p.patientName);
+  setIfEmpty('patientKana', p.kana || p.patientKana);
+  setIfEmpty('gender', p.gender);
+  setIfEmpty('birthEra', p.birthEra);
+  setIfEmpty('birthY', p.birthY);
+  setIfEmpty('birthM', p.birthM);
+  setIfEmpty('birthD', p.birthD);
+  setIfEmpty('age', p.age);
+  setIfEmpty('zip', p.zip);
+  setIfEmpty('address', p.address);
+  setIfEmpty('tel', p.tel);
+}
+
+function handlePatInput() {
+  var inputVal = document.getElementById('patInput').value;
+  var list = document.getElementById('patOptions');
+  var hiddenId = document.getElementById('patIdHidden');
+  var foundId = '';
+  for (var i = 0; i < list.options.length; i++) {
+    if (list.options[i].value === inputVal) { foundId = list.options[i].getAttribute('data-id'); break; }
+  }
+  hiddenId.value = foundId;
+  if (foundId) {
+    var pat = allPatients.find(function (p) { return String(p.id) === String(foundId); });
+    if (pat) {
+      ['kana','gender','birthEra','birthY','birthM','birthD','age','zip','address','tel'].forEach(function (k) {
+        var id = (k === 'kana') ? 'patientKana' : k;
+        var el = document.getElementById(id);
+        if (el && pat[k]) el.value = pat[k];
+      });
+      if (pat.digikarId) document.getElementById('digikarIdHidden').value = pat.digikarId;
+    }
+    loadHistory(foundId, document.getElementById('docTypeSel').value);
+  } else {
+    document.getElementById('histArea').classList.add('hidden');
+  }
+}
+
+function loadHistory(patientId, docType) {
+  var area = document.getElementById('histArea');
+  var box = document.getElementById('histBox');
+  area.classList.remove('hidden');
+  box.innerHTML = '<div class="text-muted small">読み込み中...</div>';
+  google.script.run.withSuccessHandler(function (res) {
+    var entries = (typeof res === 'string') ? JSON.parse(res) : res;
+    if (entries && entries.error) { box.innerHTML = '<div class="text-danger small">' + escHtml(entries.error) + '</div>'; return; }
+    if (!entries || entries.length === 0) {
+      box.innerHTML = '<div class="text-muted small">この患者の過去PDFはありません。</div>';
+      return;
+    }
+    box.innerHTML = entries.slice(0, 10).map(function (e) {
+      var dateStr = e.createdAt ? e.createdAt.substring(0, 10) : '';
+      return '<div class="hist-item"><span>' + dateStr + ' — ' + escHtml(e.name) + '</span><a href="' + e.url + '" target="_blank">開く</a></div>';
+    }).join('');
+  }).getHistory(patientId, docType);
+}
+
+function escHtml(s) { if (!s) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function autoCalcVnTo() {
+  var fromV = document.getElementById('vnFrom').value;
+  var toEl = document.getElementById('vnTo');
+  if (!fromV || toEl.value) return;
+  var d = new Date(fromV);
+  d.setMonth(d.getMonth() + 6); d.setDate(d.getDate() - 1);
+  toEl.value = d.toISOString().substr(0, 10);
+}
+
+function openSheet() {
+  var form = document.getElementById('form');
+  var formData = {};
+  var elements = form.elements;
+  for (var i = 0; i < elements.length; i++) {
+    var el = elements[i];
+    if (!el.name) continue;
+    formData[el.name] = el.value;
+  }
+  if (!formData.patientName) { alert('患者名を入力してください'); return; }
+  if (!formData.doctorId) { alert('記入医師を選択してください'); return; }
+
+  var btn = event.target;
+  btn.disabled = true; btn.innerText = 'シート準備中...';
+
+  google.script.run
+    .withSuccessHandler(function (res) {
+      var r = (typeof res === 'string') ? JSON.parse(res) : res;
+      btn.disabled = false; btn.innerText = '📄 シートを開く（編集 → ★PDF出力）';
+      if (r.status !== 'SUCCESS') { alert('失敗：' + r.message); return; }
+      // 新タブで開く
+      var newTab = window.open(r.sheetUrl, '_blank');
+      var resBox = document.getElementById('resultBox');
+      resBox.classList.remove('hidden');
+      resBox.innerHTML = '<div class="success-box">'
+        + (r.isNew ? '✅ 新規シートを作成しました。' : '✅ 既存シートを開きました（日付を本日に更新済）。')
+        + '<br><br>シートが新タブで開きます。シート内のメニュー「<strong>★PDF出力</strong>」から PDF を出力してください。'
+        + '<br><br><a href="' + r.sheetUrl + '" target="_blank">シートを開く</a>'
+        + '</div>';
+      if (!newTab) {
+        resBox.innerHTML += '<div class="alert alert-warning small mt-2">ポップアップがブロックされた可能性があります。上のリンクをクリックしてください。</div>';
+      }
+      // 履歴をリロード
+      loadHistory(r.patientId, formData.docType);
+    })
+    .withFailureHandler(function (err) {
+      btn.disabled = false; btn.innerText = '📄 シートを開く（編集 → ★PDF出力）';
+      alert('エラー：' + err.message);
+    })
+    .openOrCreateLiveSheet(formData);
+}
+</script>
+
+</body>
+</html>

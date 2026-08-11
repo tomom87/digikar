@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>L-FIMS v5 - 在庫管理</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+    background: #f5f5f7; color: #1d1d1f;
+    min-height: 100vh; padding: 20px;
+    transition: background-color 0.2s;
+  }
+  body.mode-in { background: #e8f0fe; }
+  body.mode-out { background: #fde8e8; }
+  body.flash-error { background: #ff4444 !important; }
+
+  .container { max-width: 960px; margin: 0 auto; }
+
+  header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 20px; background: white; border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 14px;
+    flex-wrap: wrap; gap: 8px;
+  }
+  header h1 { font-size: 17px; font-weight: 600; }
+  .status-chips { display: flex; gap: 8px; align-items: center; font-size: 13px; flex-wrap: wrap; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600;
+  }
+  .chip.pending { background: #fff3cd; color: #856404; }
+  .chip.pending.zero { background: #d1f2eb; color: #0f6848; }
+  .chip.online { background: #d1f2eb; color: #0f6848; }
+  .chip.offline { background: #f5c6cb; color: #721c24; }
+  .chip.medis { background: #e8f0fe; color: #0f4a8e; }
+  .chip.medis.loading { background: #fff3cd; color: #856404; }
+  .chip.medis.error { background: #f5c6cb; color: #721c24; }
+  .chip-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  .mode-switch {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    background: white; padding: 8px; border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 14px;
+  }
+  .mode-btn {
+    padding: 18px; border: 2px solid transparent; border-radius: 8px;
+    background: #f5f5f7; cursor: pointer; font-size: 17px; font-weight: 600;
+    transition: all 0.15s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .mode-btn .shortcut {
+    font-size: 11px; background: rgba(0,0,0,0.1); padding: 2px 6px;
+    border-radius: 4px; font-weight: 400;
+  }
+  .mode-btn.active[data-mode="in"] { background: #0071e3; color: white; border-color: #0071e3; }
+  .mode-btn.active[data-mode="out"] { background: #d70015; color: white; border-color: #d70015; }
+
+  .scan-area {
+    background: white; padding: 22px; border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 14px;
+  }
+  .scan-area label {
+    display: block; font-size: 13px; color: #6e6e73;
+    margin-bottom: 8px; font-weight: 500;
+  }
+  .scan-input {
+    width: 100%; padding: 16px 18px; font-size: 20px;
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    border: 2px solid #d2d2d7; border-radius: 8px; outline: none;
+    transition: border-color 0.15s;
+  }
+  .scan-input:focus { border-color: #0071e3; }
+  body.mode-out .scan-input:focus { border-color: #d70015; }
+
+  .status-line {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 10px; font-size: 13px; color: #6e6e73;
+  }
+  .mode-indicator { font-weight: 600; font-size: 14px; }
+  body.mode-in .mode-indicator { color: #0071e3; }
+  body.mode-out .mode-indicator { color: #d70015; }
+
+  .actions {
+    display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap;
+  }
+  .btn {
+    flex: 1; min-width: 120px; padding: 12px;
+    border: 1px solid #d2d2d7; border-radius: 8px; background: white;
+    cursor: pointer; font-size: 13px; font-weight: 500;
+    transition: background-color 0.1s;
+  }
+  .btn:hover { background: #f5f5f7; }
+  .btn-danger { color: #d70015; border-color: #ffcdd2; }
+  .btn-danger:hover { background: #ffebee; }
+  .btn-primary { background: #0071e3; color: white; border-color: #0071e3; }
+  .btn-primary:hover { background: #0062c3; }
+
+  .history {
+    background: white; padding: 18px; border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .history h2 {
+    font-size: 13px; font-weight: 600; color: #6e6e73;
+    margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  .history-empty { color: #a1a1a6; font-size: 14px; padding: 20px 0; text-align: center; }
+  .history-item {
+    display: grid; grid-template-columns: auto 1fr auto auto auto;
+    gap: 10px; align-items: center;
+    padding: 9px 0; border-bottom: 1px solid #f5f5f7; font-size: 13px;
+  }
+  .history-item:last-child { border-bottom: none; }
+  .history-item.voided { opacity: 0.45; }
+  .history-item.voided .code, .history-item.voided .name { text-decoration: line-through; }
+  .history-item .time { color: #6e6e73; font-size: 11px; font-family: "SF Mono", monospace; }
+  .history-item .code { font-family: "SF Mono", monospace; font-weight: 500; font-size: 12px; }
+  .history-item .name { color: #1d1d1f; font-size: 13px; }
+  .history-item .mode-tag {
+    padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 600;
+  }
+  .history-item .mode-tag.in { background: #e8f0fe; color: #0071e3; }
+  .history-item .mode-tag.out { background: #fde8e8; color: #d70015; }
+  .history-item .mode-tag.void { background: #f5f5f7; color: #6e6e73; }
+  .history-item .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff9500; }
+  .history-item .sync-dot.synced { background: #34c759; }
+
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: #1d1d1f; color: white; padding: 11px 20px; border-radius: 8px;
+    font-size: 13px; opacity: 0; transition: opacity 0.2s;
+    pointer-events: none; z-index: 100;
+  }
+  .toast.show { opacity: 1; }
+  .toast.error { background: #d70015; }
+  .toast.success { background: #34c759; }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+    display: none; align-items: center; justify-content: center;
+    z-index: 200; padding: 20px;
+  }
+  .modal-backdrop.show { display: flex; }
+  .modal {
+    background: white; border-radius: 12px; padding: 24px;
+    width: 100%; max-width: 520px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+    max-height: 90vh; overflow-y: auto;
+  }
+  .modal h3 { font-size: 17px; margin-bottom: 4px; }
+  .modal .subtitle { font-size: 13px; color: #6e6e73; margin-bottom: 14px; }
+  .modal label {
+    display: block; font-size: 12px; color: #6e6e73;
+    margin: 12px 0 4px; font-weight: 500;
+  }
+  .modal input, .modal select {
+    width: 100%; padding: 10px 12px; font-size: 14px;
+    border: 1px solid #d2d2d7; border-radius: 6px; outline: none;
+  }
+  .modal input:focus, .modal select:focus { border-color: #0071e3; }
+  .modal .code-display {
+    padding: 10px 12px; background: #f5f5f7; border-radius: 6px;
+    font-family: "SF Mono", monospace; font-size: 13px;
+  }
+  .modal-actions { display: flex; gap: 8px; margin-top: 20px; }
+  .modal-actions .btn { flex: 1; }
+
+  .lookup-box {
+    margin-top: 12px; padding: 12px; background: #f5f5f7;
+    border-radius: 8px; border: 1px solid #e8e8ed;
+  }
+  .lookup-status {
+    font-size: 12px; color: #6e6e73; margin-bottom: 8px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .lookup-spinner {
+    width: 12px; height: 12px; border: 2px solid #d2d2d7;
+    border-top-color: #0071e3; border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .lookup-candidate {
+    padding: 8px 10px; background: white; border-radius: 6px;
+    margin-bottom: 4px; cursor: pointer; font-size: 13px;
+    border: 1px solid #e8e8ed; transition: border-color 0.1s;
+  }
+  .lookup-candidate:hover { border-color: #0071e3; }
+  .lookup-candidate.selected { border-color: #0071e3; background: #e8f0fe; }
+  .lookup-source {
+    font-size: 10px; color: #6e6e73; margin-bottom: 2px;
+    text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  .lookup-source.medis { color: #0f4a8e; font-weight: 600; }
+  .lookup-source.yahoo { color: #ff4800; }
+
+  .web-links {
+    display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px;
+  }
+  .web-link {
+    padding: 6px 10px; background: white; border: 1px solid #d2d2d7;
+    border-radius: 6px; font-size: 12px; text-decoration: none; color: #0071e3;
+    cursor: pointer;
+  }
+  .web-link:hover { background: #f5f5f7; }
+
+  .progress-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+    display: none; align-items: center; justify-content: center; z-index: 300;
+  }
+  .progress-overlay.show { display: flex; }
+  .progress-box {
+    background: white; padding: 24px 30px; border-radius: 12px;
+    text-align: center; min-width: 280px;
+  }
+  .progress-box h3 { font-size: 15px; margin-bottom: 12px; }
+  .progress-box .progress-msg { font-size: 13px; color: #6e6e73; }
+</style>
+</head>
+<body class="mode-in">
+
+<div class="container">
+  <header>
+    <h1>L-FIMS 在庫管理 v5</h1>
+    <div class="status-chips">
+      <span class="chip online" id="connection-chip">
+        <span class="chip-dot"></span><span id="connection-label">接続中</span>
+      </span>
+      <span class="chip medis loading" id="medis-chip">
+        <span id="medis-label">MEDIS 読込中</span>
+      </span>
+      <span class="chip pending zero" id="pending-chip">
+        <span id="pending-label">未送信 0</span>
+      </span>
+    </div>
+  </header>
+
+  <div class="mode-switch">
+    <button class="mode-btn active" data-mode="in" id="btn-in">
+      📥 入荷モード <span class="shortcut">F1</span>
+    </button>
+    <button class="mode-btn" data-mode="out" id="btn-out">
+      📤 使用モード <span class="shortcut">F2</span>
+    </button>
+  </div>
+
+  <div class="scan-area">
+    <label for="scan">バーコードをスキャンしてください</label>
+    <input type="text" id="scan" class="scan-input" autocomplete="off"
+           autocapitalize="off" spellcheck="false" placeholder="スキャン待機中…">
+    <div class="status-line">
+      <span>現在のモード: <span class="mode-indicator" id="mode-indicator">入荷</span></span>
+      <span id="last-status">—</span>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-danger" id="btn-undo">↶ 直前を取消</button>
+    <button class="btn" id="btn-sync-now">⟲ 今すぐ同期</button>
+    <button class="btn" id="btn-medis-update">📥 MEDIS更新</button>
+    <button class="btn" id="btn-settings">⚙ 設定</button>
+  </div>
+
+  <div class="history">
+    <h2>直近の履歴</h2>
+    <div id="history-list"></div>
+  </div>
+</div>
+
+<!-- 新規品目登録モーダル -->
+<div class="modal-backdrop" id="modal-register">
+  <div class="modal">
+    <h3>未登録の品目</h3>
+    <p class="subtitle">マスタにないコードです。登録してください。</p>
+
+    <label>コード</label>
+    <div class="code-display" id="register-code"></div>
+
+    <div class="lookup-box" id="lookup-box">
+      <div class="lookup-status" id="lookup-status"></div>
+      <div id="lookup-candidates"></div>
+      <div class="web-links">
+        <a class="web-link" id="link-jancode-xyz" target="_blank">jancode.xyz</a>
+        <a class="web-link" id="link-verified-gs1" target="_blank">Verified by GS1</a>
+        <a class="web-link" id="link-google" target="_blank">Google検索</a>
+      </div>
+    </div>
+
+    <label>品目名 <span style="color:#d70015">*</span></label>
+    <input type="text" id="register-name" placeholder="例: ロキソニン錠60mg 100錠">
+
+    <label>カテゴリ</label>
+    <select id="register-category">
+      <option value="">選択してください</option>
+      <option value="内服薬">内服薬</option>
+      <option value="注射薬">注射薬</option>
+      <option value="外用薬">外用薬</option>
+      <option value="ワクチン">ワクチン</option>
+      <option value="迅速検査キット">迅速検査キット</option>
+      <option value="注射・注入">注射・注入</option>
+      <option value="感染防御">感染防御</option>
+      <option value="創傷・処置">創傷・処置</option>
+      <option value="測定機器消耗品">測定機器消耗品</option>
+      <option value="事務用品">事務用品</option>
+      <option value="その他">その他</option>
+    </select>
+
+    <label>発注点 (箱) / 標準発注数 (箱)</label>
+    <div style="display:flex; gap:8px;">
+      <input type="number" id="register-reorder-point" placeholder="発注点" min="0" value="1">
+      <input type="number" id="register-reorder-qty" placeholder="発注数" min="0" value="1">
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn" id="register-cancel">スキップ</button>
+      <button class="btn btn-primary" id="register-save">登録して続行</button>
+    </div>
+  </div>
+</div>
+
+<!-- 設定モーダル -->
+<div class="modal-backdrop" id="modal-settings">
+  <div class="modal">
+    <h3>設定</h3>
+    <p class="subtitle">各種設定を変更できます</p>
+
+    <label>GAS WebアプリURL</label>
+    <input type="text" id="settings-url" placeholder="https://script.google.com/macros/s/.../exec">
+
+    <label>チェックデジット検証</label>
+    <select id="settings-strict-cd">
+      <option value="strict">厳格（不一致なら却下）</option>
+      <option value="warn">警告のみ（保存はする）</option>
+      <option value="off">検証しない</option>
+    </select>
+
+    <label>Yahoo! API自動検索</label>
+    <select id="settings-yahoo-lookup">
+      <option value="on">ON（MEDIS未ヒット時にYahoo!で検索）</option>
+      <option value="off">OFF</option>
+    </select>
+
+    <div class="modal-actions">
+      <button class="btn" id="settings-cancel">キャンセル</button>
+      <button class="btn btn-primary" id="settings-save">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- MEDIS ロード中のオーバーレイ -->
+<div class="progress-overlay" id="progress-overlay">
+  <div class="progress-box">
+    <h3 id="progress-title">MEDIS医薬品マスタを読込中…</h3>
+    <div class="progress-msg" id="progress-msg">初回のみ時間がかかります（約1MB）</div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+// =========================================================
+// L-FIMS Step 5: MEDIS 医薬品マスタ統合
+// =========================================================
+
+const DB_NAME = 'lfims';
+const DB_VERSION = 3;  // medis store 追加
+const STORE_SCANS = 'scans';
+const STORE_MASTER = 'master';
+const STORE_MEDIS = 'medis';
+const STORE_META = 'meta';   // バージョン情報など
+
+const LS_GAS_URL = 'lfims.gasUrl';
+const LS_CD_MODE = 'lfims.cdMode';
+const LS_YAHOO_LOOKUP = 'lfims.yahooLookup';
+const LS_MEDIS_ID = 'lfims.medisDriveId';  // 未使用（互換のため残存）
+
+// MEDIS データ Drive ファイルID（固定埋め込み）
+const MEDIS_DRIVE_ID = 'REPLACE_ME';
+const LS_MEDIS_VERSION = 'lfims.medisVersion';
+
+let db = null;
+let currentMode = 'in';
+let historyCache = [];
+let masterCache = new Map();
+let medisCache = new Map();
+let isSyncing = false;
+let isOnline = navigator.onLine;
+let gasUrl = localStorage.getItem(LS_GAS_URL) || '';
+let cdMode = localStorage.getItem(LS_CD_MODE) || 'strict';
+let yahooLookupEnabled = (localStorage.getItem(LS_YAHOO_LOOKUP) || 'on') === 'on';
+let medisDriveId = MEDIS_DRIVE_ID;  // 固定値を使用
+
+// --- IndexedDB ---
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = (e) => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains(STORE_SCANS)) {
+        const s = d.createObjectStore(STORE_SCANS, { keyPath: 'uuid' });
+        s.createIndex('timestamp', 'timestamp');
+        s.createIndex('status', 'status');
+      }
+      if (!d.objectStoreNames.contains(STORE_MASTER)) {
+        d.createObjectStore(STORE_MASTER, { keyPath: 'code' });
+      }
+      if (!d.objectStoreNames.contains(STORE_MEDIS)) {
+        d.createObjectStore(STORE_MEDIS, { keyPath: 'code' });
+      }
+      if (!d.objectStoreNames.contains(STORE_META)) {
+        d.createObjectStore(STORE_META, { keyPath: 'key' });
+      }
+    };
+    req.onsuccess = (e) => resolve(e.target.result);
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function dbPut(store, record) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    tx.objectStore(store).put(record);
+    tx.oncomplete = () => resolve();
+    tx.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function dbBulkPut(store, records) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    const os = tx.objectStore(store);
+    for (const r of records) os.put(r);
+    tx.oncomplete = () => resolve();
+    tx.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function dbGetAll(store) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).getAll();
+    req.onsuccess = (e) => resolve(e.target.result);
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function dbGet(store, key) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).get(key);
+    req.onsuccess = (e) => resolve(e.target.result);
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function dbCount(store) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).count();
+    req.onsuccess = (e) => resolve(e.target.result);
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function dbGetByStatus(status) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_SCANS, 'readonly');
+    const idx = tx.objectStore(STORE_SCANS).index('status');
+    const req = idx.getAll(status);
+    req.onsuccess = (e) => resolve(e.target.result);
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function dbClearStore(store) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    tx.objectStore(store).clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = (e) => reject(e.target.error);
+  });
+}
+
+// --- ユーティリティ ---
+function genUUID() {
+  if (crypto && crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random() * 16 | 0;
+    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+  });
+}
+
+function verifyGTIN(code) {
+  if (!/^\d+$/.test(code)) return false;
+  if (![8, 12, 13, 14].includes(code.length)) return false;
+  const digits = code.split('').map(Number);
+  const check = digits.pop();
+  let sum = 0;
+  for (let i = digits.length - 1, pos = 1; i >= 0; i--, pos++) {
+    sum += digits[i] * (pos % 2 === 1 ? 3 : 1);
+  }
+  return ((10 - (sum % 10)) % 10) === check;
+}
+
+function normalizeCode(code) {
+  if (!code) return code;
+  if (code.length === 13) return '0' + code;
+  if (code.length === 12) return '00' + code;
+  if (code.length === 8) return '000000' + code;
+  return code;
+}
+
+// --- 音・ビジュアル ---
+let audioCtx = null;
+function beep(freq, duration, type = 'sine') {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type; osc.frequency.value = freq;
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration / 1000);
+    osc.start(); osc.stop(audioCtx.currentTime + duration / 1000);
+  } catch (e) {}
+}
+function beepOK() { beep(1200, 80); }
+function beepWarn() { beep(600, 100, 'sine'); }
+function beepErr() {
+  beep(220, 180, 'square');
+  setTimeout(() => beep(180, 180, 'square'), 100);
+}
+function flashError() {
+  document.body.classList.add('flash-error');
+  setTimeout(() => document.body.classList.remove('flash-error'), 180);
+}
+
+let toastTimer = null;
+function toast(msg, type = '') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = 'toast'; }, 2200);
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+function showProgress(title, msg) {
+  document.getElementById('progress-title').textContent = title;
+  document.getElementById('progress-msg').textContent = msg;
+  document.getElementById('progress-overlay').classList.add('show');
+}
+function updateProgress(msg) {
+  document.getElementById('progress-msg').textContent = msg;
+}
+function hideProgress() {
+  document.getElementById('progress-overlay').classList.remove('show');
+}
+
+// --- MEDIS マスタ取得 ---
+function setMedisChip(state, label) {
+  const chip = document.getElementById('medis-chip');
+  chip.classList.remove('loading', 'error');
+  if (state !== 'ready') chip.classList.add(state);
+  document.getElementById('medis-label').textContent = label;
+}
+
+async function loadMedisFromCache() {
+  const count = await dbCount(STORE_MEDIS);
+  if (count === 0) {
+    setMedisChip('error', 'MEDIS 未読込');
+    return false;
+  }
+  setMedisChip('loading', 'MEDIS キャッシュ展開中…');
+  const all = await dbGetAll(STORE_MEDIS);
+  medisCache.clear();
+  for (const item of all) {
+    medisCache.set(item.code, item);
+  }
+  const meta = await dbGet(STORE_META, 'medis_version');
+  const version = meta ? meta.value : '不明';
+  setMedisChip('ready', `MEDIS ${medisCache.size.toLocaleString()}件 (${version})`);
+  return true;
+}
+
+async function downloadMedisFromDrive(driveId) {
+  if (!driveId) {
+    toast('MEDIS ファイルIDが未設定です。設定画面で入力してください', 'error');
+    return false;
+  }
+
+  showProgress('MEDIS 医薬品マスタを読込中', 'Google Drive からダウンロード…');
+
+  try {
+    // Google Drive の直接ダウンロードURL
+    const url = `https://drive.google.com/uc?export=download&id=${encodeURIComponent(driveId)}`;
+    const res = await fetch(url);
+
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+
+    updateProgress('解凍中…');
+
+    // gzipファイルなので DecompressionStream でストリーム解凍
+    let jsonText;
+    if (typeof DecompressionStream !== 'undefined') {
+      // gzip自動解凍
+      const blob = await res.blob();
+      // まずgzipとして試す（ブラウザのContent-Encodingヘッダで自動解凍される場合もある）
+      const arrayBuffer = await blob.arrayBuffer();
+      
+      // magic bytes を確認（gzip は 1f 8b）
+      const bytes = new Uint8Array(arrayBuffer);
+      if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+        // gzipそのまま
+        const stream = new Blob([arrayBuffer]).stream().pipeThrough(new DecompressionStream('gzip'));
+        const decompressed = await new Response(stream).text();
+        jsonText = decompressed;
+      } else {
+        // 既に解凍されている（ブラウザのContent-Encodingで自動解凍された場合など）
+        jsonText = new TextDecoder('utf-8').decode(arrayBuffer);
+      }
+    } else {
+      // fallback: ブラウザが自動解凍したテキストとして扱う
+      jsonText = await res.text();
+    }
+
+    updateProgress('JSONパース中…');
+    const data = JSON.parse(jsonText);
+
+    if (!data.items || !Array.isArray(data.items)) {
+      throw new Error('不正なJSON形式');
+    }
+
+    updateProgress(`IndexedDB に保存中… (${data.items.length.toLocaleString()}件)`);
+
+    // IndexedDB に保存
+    await dbClearStore(STORE_MEDIS);
+
+    // 配列形式 [[code, name, cat, form], ...] を展開
+    // チャンク分割で保存（一度に大量書き込みを避ける）
+    const CHUNK = 5000;
+    const records = [];
+    for (const arr of data.items) {
+      records.push({
+        code: arr[0],
+        name: arr[1],
+        category: arr[2],
+        form: arr[3]
+      });
+    }
+
+    for (let i = 0; i < records.length; i += CHUNK) {
+      const chunk = records.slice(i, i + CHUNK);
+      await dbBulkPut(STORE_MEDIS, chunk);
+      updateProgress(`保存中… ${Math.min(i + CHUNK, records.length).toLocaleString()} / ${records.length.toLocaleString()}`);
+    }
+
+    // バージョン情報を保存
+    await dbPut(STORE_META, {
+      key: 'medis_version',
+      value: data.v || data.version || '不明',
+      updatedAt: new Date().toISOString()
+    });
+    localStorage.setItem(LS_MEDIS_VERSION, data.v || data.version || '');
+
+    // メモリキャッシュにも展開
+    medisCache.clear();
+    for (const r of records) {
+      medisCache.set(r.code, r);
+    }
+
+    hideProgress();
+    setMedisChip('ready', `MEDIS ${medisCache.size.toLocaleString()}件 (${data.v || data.version || ''})`);
+    toast(`✓ MEDIS 読込完了: ${records.length.toLocaleString()}件`, 'success');
+    return true;
+  } catch (e) {
+    hideProgress();
+    setMedisChip('error', 'MEDIS 読込失敗');
+    toast('MEDIS 読込失敗: ' + e.message, 'error');
+    return false;
+  }
+}
+
+// --- マスタ検索（多段） ---
+function lookupAnyMaster(code) {
+  // 1. 自院master
+  if (masterCache.has(code)) {
+    return { item: masterCache.get(code), source: 'master' };
+  }
+  // 2. MEDIS（医療用医薬品）
+  if (medisCache.has(code)) {
+    const m = medisCache.get(code);
+    return {
+      item: {
+        code: code,
+        name: m.name,
+        category: m.category,
+        reorderPoint: 1,
+        reorderQty: 1,
+        note: m.form ? `剤形: ${m.form}` : ''
+      },
+      source: 'medis'
+    };
+  }
+  return null;
+}
+
+// --- モード切替 ---
+function setMode(mode) {
+  currentMode = mode;
+  document.body.classList.remove('mode-in', 'mode-out');
+  document.body.classList.add('mode-' + mode);
+  document.querySelectorAll('.mode-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.mode === mode);
+  });
+  document.getElementById('mode-indicator').textContent = mode === 'in' ? '入荷' : '使用';
+  focusInput();
+}
+
+// --- スキャン受付 ---
+async function handleScan(raw) {
+  const code = normalizeCode(raw.trim());
+  if (!code) return;
+
+  if (code.length < 8 || !/^\d+$/.test(code)) {
+    beepErr(); flashError();
+    toast('⚠ 形式不正: ' + raw, 'error');
+    return;
+  }
+
+  if (cdMode !== 'off') {
+    const cdOk = verifyGTIN(code);
+    if (!cdOk) {
+      if (cdMode === 'strict') {
+        beepErr(); flashError();
+        toast('⚠ チェックデジット不一致: ' + code, 'error');
+        return;
+      } else {
+        beepWarn();
+        toast('⚠ チェックデジット不一致（保存します）: ' + code);
+      }
+    }
+  }
+
+  const found = lookupAnyMaster(code);
+
+  if (!found && currentMode === 'in') {
+    beepWarn();
+    openRegisterModal(code);
+    return;
+  }
+
+  if (!found && currentMode === 'out') {
+    beepWarn();
+    toast('⚠ 未登録品です。入荷モードで先に登録してください: ' + code, 'error');
+    return;
+  }
+
+  // MEDIS ヒット かつ まだ自院master未登録の場合、自動登録する
+  if (found.source === 'medis' && !masterCache.has(code)) {
+    await autoRegisterFromMedis(code, found.item);
+  }
+
+  await saveScan(code, found.item);
+}
+
+async function autoRegisterFromMedis(code, item) {
+  // 自院masterにも保存（次回以降の検索高速化）
+  masterCache.set(code, item);
+  await dbPut(STORE_MASTER, item);
+
+  // GASへも非同期で登録
+  if (gasUrl && isOnline) {
+    fetch(gasUrl, {
+      method: 'POST',
+      body: JSON.stringify({ type: 'register_master', item: item })
+    }).catch(e => console.warn('MEDIS auto-register to GAS failed:', e));
+  }
+}
+
+async function saveScan(code, masterItem) {
+  const record = {
+    uuid: genUUID(),
+    timestamp: new Date().toISOString(),
+    code: code, mode: currentMode,
+    status: 'pending', voided: false,
+    name: masterItem ? masterItem.name : ''
+  };
+
+  try {
+    await dbPut(STORE_SCANS, record);
+    historyCache.unshift(record);
+    beepOK();
+    const name = masterItem ? masterItem.name : '(未登録)';
+    document.getElementById('last-status').textContent =
+      `✓ ${name} (${currentMode === 'in' ? '入荷' : '使用'})`;
+    renderHistory();
+    updatePendingBadge();
+    trySyncSoon();
+  } catch (e) {
+    beepErr();
+    toast('保存失敗: ' + e.message, 'error');
+  }
+}
+
+async function undoLast() {
+  const target = historyCache.find(r => r.mode !== 'void' && !r.voided);
+  if (!target) { toast('取消対象がありません'); return; }
+  const label = target.name || target.code;
+  if (!confirm(`以下を取消しますか？\n\n${label}\n(${target.mode === 'in' ? '入荷' : '使用'})`)) return;
+
+  const voidRec = {
+    uuid: genUUID(), timestamp: new Date().toISOString(),
+    code: target.code, mode: 'void', voidTargetUuid: target.uuid,
+    status: 'pending', voided: false, name: target.name || ''
+  };
+  await dbPut(STORE_SCANS, voidRec);
+  target.voided = true;
+  await dbPut(STORE_SCANS, target);
+
+  historyCache.unshift(voidRec);
+  toast('取消しました: ' + label, 'success');
+  renderHistory();
+  updatePendingBadge();
+  trySyncSoon();
+}
+
+// --- 新規登録モーダル ---
+let pendingRegisterCode = null;
+
+function openRegisterModal(code) {
+  pendingRegisterCode = code;
+  document.getElementById('register-code').textContent = code;
+  document.getElementById('register-name').value = '';
+  document.getElementById('register-category').value = '';
+  document.getElementById('register-reorder-point').value = '1';
+  document.getElementById('register-reorder-qty').value = '1';
+
+  const searchCode = (code.length === 14 && code[0] === '0') ? code.substring(1) : code;
+  document.getElementById('link-jancode-xyz').href = 'https://www.jancode.xyz/code/?q=' + encodeURIComponent(searchCode);
+  document.getElementById('link-verified-gs1').href = 'https://www.gs1.org/services/verified-by-gs1/results?gtin=' + encodeURIComponent(code);
+  document.getElementById('link-google').href = 'https://www.google.com/search?q=' + encodeURIComponent(searchCode);
+
+  document.getElementById('lookup-candidates').innerHTML = '';
+  const statusEl = document.getElementById('lookup-status');
+
+  // ここではmedisは既にヒットしていない前提（ヒットしたら別ルートで自動登録）
+  // Yahoo! APIで検索
+  if (yahooLookupEnabled && gasUrl && isOnline) {
+    statusEl.innerHTML = '<div class="lookup-spinner"></div><span>Yahoo!ショッピングで検索中…</span>';
+    lookupYahoo(code);
+  } else {
+    statusEl.innerHTML = '<span>下記リンクで商品を確認し、品目名を入力してください</span>';
+  }
+
+  document.getElementById('modal-register').classList.add('show');
+  setTimeout(() => document.getElementById('register-name').focus(), 100);
+}
+
+function closeRegisterModal() {
+  document.getElementById('modal-register').classList.remove('show');
+  pendingRegisterCode = null;
+  focusInput();
+}
+
+async function lookupYahoo(code) {
+  try {
+    const res = await fetch(gasUrl + '?action=lookup&code=' + encodeURIComponent(code));
+    const json = await res.json();
+    const statusEl = document.getElementById('lookup-status');
+    const candidatesEl = document.getElementById('lookup-candidates');
+
+    if (!json.ok) {
+      statusEl.innerHTML = '<span style="color:#d70015">検索エラー: ' + escapeHtml(json.error || '') + '</span>';
+      return;
+    }
+
+    if (!json.found) {
+      statusEl.innerHTML = '<span>Yahoo!ショッピングに該当商品なし。下記リンクで確認してください</span>';
+      return;
+    }
+
+    statusEl.innerHTML = '<span>✓ 候補が見つかりました（クリックで品目名にセット）</span>';
+
+    candidatesEl.innerHTML = json.candidates.map((c, i) => `
+      <div class="lookup-candidate" data-idx="${i}">
+        <div class="lookup-source yahoo">Yahoo!ショッピング</div>
+        ${escapeHtml(c.name)}
+      </div>
+    `).join('');
+
+    if (json.candidates.length > 0) {
+      document.getElementById('register-name').value = json.candidates[0].name;
+      candidatesEl.querySelector('.lookup-candidate').classList.add('selected');
+    }
+
+    candidatesEl.querySelectorAll('.lookup-candidate').forEach((el) => {
+      el.addEventListener('click', () => {
+        const idx = Number(el.dataset.idx);
+        document.getElementById('register-name').value = json.candidates[idx].name;
+        candidatesEl.querySelectorAll('.lookup-candidate').forEach(e => e.classList.remove('selected'));
+        el.classList.add('selected');
+      });
+    });
+  } catch (e) {
+    document.getElementById('lookup-status').innerHTML =
+      '<span style="color:#d70015">検索失敗: ' + escapeHtml(e.message) + '</span>';
+  }
+}
+
+async function saveRegister() {
+  const code = pendingRegisterCode;
+  const name = document.getElementById('register-name').value.trim();
+  if (!name) { toast('品目名を入力してください', 'error'); return; }
+
+  const item = {
+    code: code, name: name,
+    category: document.getElementById('register-category').value,
+    reorderPoint: Number(document.getElementById('register-reorder-point').value) || 0,
+    reorderQty: Number(document.getElementById('register-reorder-qty').value) || 0,
+    note: ''
+  };
+
+  masterCache.set(code, item);
+  await dbPut(STORE_MASTER, item);
+
+  if (gasUrl && isOnline) {
+    try {
+      const res = await fetch(gasUrl, {
+        method: 'POST',
+        body: JSON.stringify({ type: 'register_master', item: item })
+      });
+      const json = await res.json();
+      if (!json.ok) {
+        toast('マスタ登録で警告: ' + (json.error || 'unknown'), 'error');
+      }
+    } catch (e) {
+      toast('マスタ登録のサーバー送信に失敗（ローカルには保存済み）: ' + e.message);
+    }
+  }
+
+  closeRegisterModal();
+  toast(`✓ 登録: ${name}`, 'success');
+  await saveScan(code, item);
+}
+
+// --- 同期エンジン ---
+let syncTimer = null;
+function trySyncSoon() {
+  if (syncTimer) return;
+  syncTimer = setTimeout(() => { syncTimer = null; syncPending(); }, 500);
+}
+
+async function syncPending(manual = false) {
+  if (isSyncing) return;
+  if (!gasUrl) {
+    if (manual) toast('GAS URLが未設定です', 'error');
+    return;
+  }
+  if (!isOnline) {
+    if (manual) toast('オフラインです');
+    return;
+  }
+
+  isSyncing = true;
+  try {
+    const pending = await dbGetByStatus('pending');
+    if (pending.length === 0) {
+      if (manual) toast('送信待ちはありません');
+      return;
+    }
+
+    const BATCH_SIZE = 50;
+    let totalAccepted = 0, totalDup = 0;
+
+    for (let i = 0; i < pending.length; i += BATCH_SIZE) {
+      const batch = pending.slice(i, i + BATCH_SIZE);
+      const records = batch.map(r => ({
+        uuid: r.uuid, timestamp: r.timestamp, code: r.code,
+        mode: r.mode, voidTargetUuid: r.voidTargetUuid || ''
+      }));
+
+      const response = await fetch(gasUrl, {
+        method: 'POST',
+        body: JSON.stringify({ type: 'scan', records: records })
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const json = await response.json();
+      if (!json.ok) throw new Error(json.error || 'server error');
+
+      const syncedSet = new Set([...(json.accepted || []), ...(json.duplicated || [])]);
+      for (const rec of batch) {
+        if (syncedSet.has(rec.uuid)) {
+          rec.status = 'synced';
+          await dbPut(STORE_SCANS, rec);
+          const idx = historyCache.findIndex(h => h.uuid === rec.uuid);
+          if (idx >= 0) historyCache[idx].status = 'synced';
+        }
+      }
+      totalAccepted += (json.accepted || []).length;
+      totalDup += (json.duplicated || []).length;
+    }
+
+    renderHistory();
+    updatePendingBadge();
+    if (manual || totalAccepted > 0) {
+      toast(`✓ 同期: ${totalAccepted}件${totalDup > 0 ? ' (重複' + totalDup + ')' : ''}`, 'success');
+    }
+  } catch (e) {
+    if (manual) toast('同期失敗: ' + e.message, 'error');
+    setTimeout(() => syncPending(false), 10000);
+  } finally {
+    isSyncing = false;
+  }
+}
+
+async function bootstrapMaster() {
+  if (!gasUrl || !isOnline) return;
+  try {
+    const res = await fetch(gasUrl + '?action=master');
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error);
+
+    await dbClearStore(STORE_MASTER);
+    masterCache.clear();
+    for (const item of json.master || []) {
+      masterCache.set(item.code, item);
+      await dbPut(STORE_MASTER, item);
+    }
+    for (const rec of historyCache) {
+      if (!rec.name && masterCache.has(rec.code)) {
+        rec.name = masterCache.get(rec.code).name;
+      }
+    }
+    renderHistory();
+  } catch (e) {
+    console.warn('bootstrap master failed:', e);
+  }
+}
+
+// --- 表示更新 ---
+function renderHistory() {
+  const container = document.getElementById('history-list');
+  if (historyCache.length === 0) {
+    container.innerHTML = '<div class="history-empty">履歴がありません</div>';
+    return;
+  }
+  const recent = historyCache.slice(0, 15);
+  container.innerHTML = recent.map(r => {
+    const time = new Date(r.timestamp).toLocaleTimeString('ja-JP', { hour12: false });
+    const modeLabel = r.mode === 'in' ? '入荷' : r.mode === 'out' ? '使用' : '取消';
+    const voidedClass = r.voided ? 'voided' : '';
+    const syncClass = r.status === 'synced' ? 'synced' : '';
+    const name = r.name || '(未登録)';
+    return `
+      <div class="history-item ${voidedClass}">
+        <span class="time">${time}</span>
+        <span>
+          <div class="name">${escapeHtml(name)}</div>
+          <div class="code" style="color:#a1a1a6">${r.code}</div>
+        </span>
+        <span class="mode-tag ${r.mode}">${modeLabel}</span>
+        <span></span>
+        <span class="sync-dot ${syncClass}"></span>
+      </div>
+    `;
+  }).join('');
+}
+
+function updatePendingBadge() {
+  const pending = historyCache.filter(r => r.status === 'pending').length;
+  const chip = document.getElementById('pending-chip');
+  document.getElementById('pending-label').textContent = '未送信 ' + pending;
+  chip.classList.toggle('zero', pending === 0);
+}
+
+function updateConnectionChip() {
+  const chip = document.getElementById('connection-chip');
+  const label = document.getElementById('connection-label');
+  if (isOnline) {
+    chip.classList.remove('offline'); chip.classList.add('online');
+    label.textContent = '接続中';
+  } else {
+    chip.classList.remove('online'); chip.classList.add('offline');
+    label.textContent = 'オフライン';
+  }
+}
+
+function focusInput() {
+  if (document.querySelector('.modal-backdrop.show')) return;
+  if (document.getElementById('progress-overlay').classList.contains('show')) return;
+  document.getElementById('scan').focus();
+}
+
+// --- 設定 ---
+function openSettings() {
+  document.getElementById('settings-url').value = gasUrl;
+  document.getElementById('settings-strict-cd').value = cdMode;
+  document.getElementById('settings-yahoo-lookup').value = yahooLookupEnabled ? 'on' : 'off';
+  document.getElementById('modal-settings').classList.add('show');
+}
+function closeSettings() {
+  document.getElementById('modal-settings').classList.remove('show');
+  focusInput();
+}
+async function saveSettings() {
+  gasUrl = document.getElementById('settings-url').value.trim();
+  cdMode = document.getElementById('settings-strict-cd').value;
+  yahooLookupEnabled = document.getElementById('settings-yahoo-lookup').value === 'on';
+  localStorage.setItem(LS_GAS_URL, gasUrl);
+  localStorage.setItem(LS_CD_MODE, cdMode);
+  localStorage.setItem(LS_YAHOO_LOOKUP, yahooLookupEnabled ? 'on' : 'off');
+  closeSettings();
+  toast('設定を保存しました', 'success');
+
+  bootstrapMaster();
+}
+
+// --- 初期化 ---
+async function init() {
+  db = await openDB();
+
+  const masterList = await dbGetAll(STORE_MASTER);
+  for (const item of masterList) masterCache.set(item.code, item);
+
+  const all = await dbGetAll(STORE_SCANS);
+  historyCache = all.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+  for (const rec of historyCache) {
+    if (!rec.name && masterCache.has(rec.code)) {
+      rec.name = masterCache.get(rec.code).name;
+    }
+  }
+
+  renderHistory();
+  updatePendingBadge();
+  updateConnectionChip();
+
+  // MEDIS をキャッシュから読込（非同期）
+  loadMedisFromCache();
+
+  const input = document.getElementById('scan');
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const val = input.value;
+      input.value = '';
+      if (val) handleScan(val);
+    }
+  });
+  input.addEventListener('blur', () => { setTimeout(focusInput, 50); });
+
+  document.getElementById('btn-in').addEventListener('click', () => setMode('in'));
+  document.getElementById('btn-out').addEventListener('click', () => setMode('out'));
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'F1') { e.preventDefault(); setMode('in'); }
+    if (e.key === 'F2') { e.preventDefault(); setMode('out'); }
+  });
+
+  document.getElementById('btn-undo').addEventListener('click', undoLast);
+  document.getElementById('btn-sync-now').addEventListener('click', () => syncPending(true));
+  document.getElementById('btn-settings').addEventListener('click', openSettings);
+  document.getElementById('btn-medis-update').addEventListener('click', () => {
+    if (!medisDriveId) {
+      toast('MEDIS ファイルIDが未設定です。設定画面で入力してください', 'error');
+      openSettings();
+      return;
+    }
+    downloadMedisFromDrive(medisDriveId);
+  });
+
+  document.getElementById('register-save').addEventListener('click', saveRegister);
+  document.getElementById('register-cancel').addEventListener('click', closeRegisterModal);
+  document.getElementById('register-name').addEventListener('keydown', e => {
+    if (e.key === 'Enter') saveRegister();
+  });
+  document.getElementById('settings-save').addEventListener('click', saveSettings);
+  document.getElementById('settings-cancel').addEventListener('click', closeSettings);
+
+  window.addEventListener('online', () => {
+    isOnline = true; updateConnectionChip();
+    toast('オンラインに復帰しました', 'success');
+    syncPending(false);
+  });
+  window.addEventListener('offline', () => {
+    isOnline = false; updateConnectionChip();
+    toast('オフラインになりました');
+  });
+
+  if (!gasUrl) {
+    toast('初回起動です。設定からGAS URLを入力してください', 'error');
+    openSettings();
+  } else {
+    bootstrapMaster();
+    syncPending(false);
+  }
+
+  // MEDISキャッシュが空かつDriveIDがある → 初回DL
+  const medisCount = await dbCount(STORE_MEDIS);
+  if (medisCount === 0 && medisDriveId) {
+    setTimeout(() => downloadMedisFromDrive(medisDriveId), 500);
+  }
+
+  setInterval(() => syncPending(false), 30000);
+  focusInput();
+}
+
+init().catch(e => alert('初期化失敗: ' + e.message));
+</script>
+</body>
+</html>

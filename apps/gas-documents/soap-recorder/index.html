@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>訪問診療 SOAP 記録</title>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --line:#334155; --txt:#e2e8f0; --sub:#94a3b8;
+          --acc:#2563eb; --rec:#dc2626; --ok:#16a34a; --warn:#d97706; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",
+         "Noto Sans JP",sans-serif; background:var(--bg); color:var(--txt);
+         padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom); }
+  h1 { font-size:18px; margin:14px 4px 10px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px;
+          padding:14px; margin:10px 0; }
+  label { display:block; font-size:13px; color:var(--sub); margin:0 0 4px; }
+  input, textarea { width:100%; background:#0b1220; color:var(--txt);
+          border:1px solid var(--line); border-radius:10px; padding:11px; font-size:16px; }
+  textarea { resize:vertical; min-height:64px; line-height:1.5; }
+  button { width:100%; border:0; border-radius:12px; padding:15px; font-size:17px;
+           font-weight:700; color:#fff; background:var(--acc); margin-top:8px; cursor:pointer; }
+  button.secondary { background:#475569; font-size:15px; padding:12px; }
+  button.rec { background:var(--rec); }
+  button:disabled { opacity:.5; }
+  .row { display:flex; gap:8px; }
+  .row > button { margin-top:0; }
+  .timer { font-size:40px; font-weight:800; text-align:center; letter-spacing:2px;
+           margin:6px 0; font-variant-numeric:tabular-nums; }
+  .status { font-size:13px; color:var(--sub); text-align:center; min-height:18px; }
+  .status.err { color:#f87171; } .status.ok { color:#4ade80; } .status.busy { color:#fbbf24; }
+  .soap-h { font-weight:700; font-size:13px; color:var(--sub); margin:10px 0 3px; }
+  details { margin-top:8px; } summary { font-size:14px; color:var(--sub); cursor:pointer; }
+  .pending { font-size:13px; color:var(--warn); }
+  .hide { display:none; }
+  .spin { display:inline-block; width:16px; height:16px; border:3px solid #475569;
+          border-top-color:#fbbf24; border-radius:50%; animation:sp .8s linear infinite;
+          vertical-align:-3px; margin-right:6px; }
+  @keyframes sp { to { transform:rotate(360deg); } }
+  .note { font-size:11px; color:var(--sub); line-height:1.5; }
+</style>
+</head>
+<body>
+
+<!-- パスコード画面 -->
+<div id="gate" class="card">
+  <h1 style="margin-top:0">🔒 訪問診療 SOAP 記録</h1>
+  <label>パスコード</label>
+  <input id="pass" type="password" inputmode="numeric" autocomplete="off" placeholder="共有パスコード">
+  <button onclick="enter()">入る</button>
+  <p id="gateMsg" class="status err"></p>
+</div>
+
+<!-- メイン画面 -->
+<div id="app" class="hide">
+  <h1>🎙️ 訪問診療 SOAP 記録</h1>
+
+  <div class="card">
+    <label>患者名（任意）</label>
+    <input id="patient" type="text" autocomplete="off" placeholder="例: 山田太郎">
+    <div class="timer" id="timer">00:00</div>
+    <button id="recBtn" class="rec" onclick="toggleRec()">● 録音開始</button>
+    <p class="status" id="recStatus">マイクの許可を求められたら「許可」してください。</p>
+    <p class="note">録音中は画面ロックで録音が止まることがあります。画面を点けたままにしてください
+      （自動で画面消灯を抑止します）。</p>
+  </div>
+
+  <!-- 未送信（再送）リスト -->
+  <div id="pendingCard" class="card hide">
+    <div class="soap-h">未送信の録音（電波が戻ったら再送）</div>
+    <div id="pendingList"></div>
+  </div>
+
+  <!-- 結果 -->
+  <div id="resultCard" class="card hide">
+    <div class="status" id="resultMeta"></div>
+    <textarea id="soapResult" style="min-height:240px"></textarea>
+    <button onclick="copySoap()">📋 SOAPをコピー</button>
+  </div>
+
+  <button class="secondary" onclick="logout()">ログアウト</button>
+</div>
+
+<script>
+// ===== 状態 =====
+var passcode = '';
+var mediaRecorder = null, chunks = [], stream = null, recMime = '';
+var startTs = 0, timerIv = null, wakeLock = null;
+var stopping = false;   // #1 二重起動ガード
+var sending = {};       // #3 二重送信ガード
+var wakeLockAcquired = false; // #2 wakeLock取得状態
+
+// ===== パスコード =====
+function enter() {
+  var v = document.getElementById('pass').value.trim();
+  if (!v) { document.getElementById('gateMsg').textContent = 'パスコードを入力してください。'; return; }
+  passcode = v;
+  try { localStorage.setItem('soap_pass', JSON.stringify({v: v, t: Date.now()})); } catch(e){}
+  showApp();
+}
+function logout() {
+  passcode = '';
+  try { localStorage.removeItem('soap_pass'); } catch(e){}
+  location.reload();
+}
+function showApp() {
+  document.getElementById('gate').classList.add('hide');
+  document.getElementById('app').classList.remove('hide');
+  refreshPending();
+}
+(function init(){
+  try {
+    var raw = localStorage.getItem('soap_pass');
+    if (raw) {
+      var parsed = null;
+      try { parsed = JSON.parse(raw); } catch(e){}
+      if (parsed && parsed.v && parsed.t && (Date.now() - parsed.t) < 12 * 3600 * 1000) {
+        passcode = parsed.v; showApp();
+      } else {
+        // 旧形式（素の文字列）またはパース失敗または期限切れ → 破棄してgate表示
+        try { localStorage.removeItem('soap_pass'); } catch(e2){}
+      }
+    }
+  } catch(e){}
+})();
+
+// ===== 録音 =====
+function pickMime() {
+  var cands = ['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4','audio/webm'];
+  if (typeof MediaRecorder === 'undefined') return null;
+  for (var i=0;i<cands.length;i++){
+    try { if (MediaRecorder.isTypeSupported(cands[i])) return cands[i]; } catch(e){}
+  }
+  return ''; // ブラウザ既定に任せる
+}
+
+// #1 録音ボタンをリセットする共通ヘルパ（全終了経路で呼ぶ）
+function resetRecBtn() {
+  var b = document.getElementById('recBtn');
+  b.disabled = false; b.textContent = '● 録音開始'; b.classList.add('rec');
+  stopping = false;
+}
+
+function toggleRec() {
+  if (stopping) return; // #1 停止処理中は無視
+  if (mediaRecorder && mediaRecorder.state === 'recording') stopRec();
+  else startRec();
+}
+
+function startRec() {
+  // #1 停止処理中・既にstream取得済み・inactive以外なら何もしない
+  if (stopping || stream || (mediaRecorder && mediaRecorder.state !== 'inactive')) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return setStatus('このブラウザは録音に未対応です。', 'err');
+  }
+  var mime = pickMime();
+  if (mime === null) return setStatus('このブラウザは録音に未対応です（MediaRecorder無し）。', 'err');
+
+  navigator.mediaDevices.getUserMedia({
+    audio: { sampleRate:16000, channelCount:1, echoCancellation:true, noiseSuppression:true, autoGainControl:true }
+  }).then(function(s){
+    stream = s; chunks = []; recMime = mime;
+    var opts = { audioBitsPerSecond: 24000 };
+    if (mime) opts.mimeType = mime;
+    try { mediaRecorder = new MediaRecorder(stream, opts); }
+    catch(e){ mediaRecorder = new MediaRecorder(stream); }  // optsが弾かれたら既定で
+    recMime = mediaRecorder.mimeType || mime || 'audio/webm';
+
+    mediaRecorder.ondataavailable = function(ev){ if (ev.data && ev.data.size) chunks.push(ev.data); };
+    mediaRecorder.onstop = onRecStop;
+    mediaRecorder.start(1000); // 1秒ごとにchunk確保（途中失敗時のデータ保全）
+
+    requestWakeLock();
+    // #2 wakeLock取得結果はPromise解決後に確定するため、録音開始直後は取得待ち表示
+    startTs = Date.now();
+    timerIv = setInterval(function(){
+      updateTimer();
+      // #2 wakeLock状態を録音中ステータスに反映（取得後の最初のtickで更新）
+      var wlMsg = wakeLockAcquired ? '（画面消灯抑止: ON）' : '（画面消灯抑止: この端末は未対応）';
+      document.getElementById('recStatus').textContent = '録音中… ' + wlMsg;
+      document.getElementById('recStatus').className = 'status busy';
+    }, 250);
+    var b = document.getElementById('recBtn');
+    b.textContent = '■ 録音停止'; b.classList.remove('rec');
+    setStatus('録音中…', 'busy');
+  }).catch(function(err){
+    setStatus('マイクを使用できません: ' + (err && err.message ? err.message : err), 'err');
+  });
+}
+
+function stopRec() {
+  stopping = true; // #1 停止フラグ立て
+  var b = document.getElementById('recBtn');
+  b.disabled = true; b.textContent = '■ 停止処理中…';
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+  clearInterval(timerIv);
+  releaseWakeLock();
+  // ボタン復帰は onRecStop → send の各終了経路で resetRecBtn() が担う
+}
+
+function onRecStop() {
+  if (stream) { stream.getTracks().forEach(function(t){ t.stop(); }); stream = null; }
+  var blob = new Blob(chunks, { type: recMime });
+  chunks = [];
+  if (!blob.size) {
+    setStatus('録音が空でした。もう一度お試しください。', 'err');
+    resetRecBtn(); // #1 空録音パスでもボタン復帰
+    return;
+  }
+
+  var sizeMB = blob.size / 1024 / 1024;
+  if (sizeMB > 18) {
+    setStatus('録音が長すぎます（約' + sizeMB.toFixed(1) + 'MB）。20MB上限のため分割して録音してください。', 'err'); // #5 20MM→20MB
+    resetRecBtn(); // #1 サイズ超過パスでもボタン復帰
+    return;
+  }
+  setStatus('解析の準備中…', 'busy');
+
+  var reader = new FileReader();
+  reader.onload = function(){
+    var b64 = String(reader.result).split(',')[1] || '';
+    var rec = {
+      id: 'r' + Date.now() + '_' + Math.floor(performance.now()),
+      ts: new Date().toLocaleString('ja-JP'),
+      patientName: document.getElementById('patient').value.trim(),
+      mimeType: (recMime.split(';')[0] || 'audio/webm'),
+      audioBase64: b64
+    };
+    idbPut(rec, function(){ refreshPending(); send(rec); });
+  };
+  reader.readAsDataURL(blob);
+}
+
+function updateTimer() {
+  var s = Math.floor((Date.now() - startTs) / 1000);
+  var mm = String(Math.floor(s/60)).padStart(2,'0');
+  var ss = String(s%60).padStart(2,'0');
+  document.getElementById('timer').textContent = mm + ':' + ss;
+}
+
+// 画面消灯抑止（対応端末のみ）
+function requestWakeLock() {
+  try {
+    if ('wakeLock' in navigator) {
+      navigator.wakeLock.request('screen').then(function(w){
+        wakeLock = w; wakeLockAcquired = true;
+      }).catch(function(){ wakeLockAcquired = false; });
+    } else {
+      wakeLockAcquired = false;
+    }
+  } catch(e){ wakeLockAcquired = false; }
+}
+function releaseWakeLock() {
+  try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch(e){}
+}
+document.addEventListener('visibilitychange', function(){
+  if (document.visibilityState === 'visible' && mediaRecorder &&
+      mediaRecorder.state === 'recording') requestWakeLock();
+});
+
+// #7 録音中の誤離脱ガード
+window.addEventListener('beforeunload', function(e){
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    e.preventDefault(); e.returnValue = '';
+  }
+});
+
+// ===== サーバ送信 =====
+function send(rec) {
+  if (!(rec.audioBase64)) return;
+  if (sending[rec.id]) return; // #3 二重送信ガード
+  sending[rec.id] = true;
+  setBusy(true, '送信中… サーバで文字起こし＋SOAP整形しています（数十秒）');
+
+  google.script.run
+    .withSuccessHandler(function(res){
+      setBusy(false);
+      resetRecBtn(); // #1 send成功経路でボタン復帰
+      delete sending[rec.id]; // #3
+      if (!res || !res.ok) {
+        setStatus('エラー: ' + ((res && res.error) || '不明なエラー') + '（録音は保持。再送できます）', 'err');
+        refreshPending();
+        return;
+      }
+      idbDelete(rec.id, refreshPending);       // 成功 → 端末から削除
+      renderResult(res, rec);
+      setStatus('完了しました。', 'ok');
+    })
+    .withFailureHandler(function(err){
+      setBusy(false);
+      resetRecBtn(); // #1 send失敗経路でボタン復帰
+      delete sending[rec.id]; // #3
+      setStatus('通信エラー: ' + (err && err.message ? err.message : err) +
+                '（録音は保持。電波が戻ったら再送してください）', 'err');
+      refreshPending();
+    })
+    .processRecording({
+      passcode: passcode,
+      patientName: rec.patientName,
+      mimeType: rec.mimeType,
+      audioBase64: rec.audioBase64,
+      recId: rec.id  // #9 サーバ契約: recId追加
+    });
+}
+
+function setBusy(on, msg) {
+  document.getElementById('recBtn').disabled = on;
+  if (on) document.getElementById('recStatus').innerHTML = '<span class="spin"></span>' + (msg||'');
+}
+
+function renderResult(res, rec) {
+  // #4 入力欄を rec.patientName で書き戻し（表示・コピーと一致させる）
+  document.getElementById('patient').value = rec.patientName || '';
+
+  document.getElementById('resultCard').classList.remove('hide');
+  document.getElementById('resultMeta').textContent =
+    '患者: ' + (rec.patientName || '無名') + ' / ' + rec.ts + ' / model: ' + (res.model||'');
+
+  // #9 truncated警告（既存のresultMeta直後に挿入 or 更新）
+  var warnId = 'truncatedWarn';
+  var warnEl = document.getElementById(warnId);
+  if (!warnEl) {
+    warnEl = document.createElement('div');
+    warnEl.id = warnId;
+    warnEl.style.cssText = 'margin:6px 0 4px;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:700;';
+    var meta = document.getElementById('resultMeta');
+    meta.parentNode.insertBefore(warnEl, meta.nextSibling);
+  }
+  if (res.truncated === true) {
+    warnEl.style.display = '';
+    warnEl.style.background = '#7f1d1d';
+    warnEl.style.color = '#fca5a5';
+    warnEl.textContent = '⚠ 出力が上限で途中で切れた可能性があります。内容をご確認ください。';
+  } else {
+    warnEl.style.display = 'none';
+  }
+
+  document.getElementById('soapResult').value = res.text || '';
+  document.getElementById('resultCard').scrollIntoView({ behavior:'smooth' });
+}
+// ===== コピー =====
+function copySoap(){
+  copyText(document.getElementById('soapResult').value, 'SOAPをコピーしました');
+}
+
+function copyText(text, okMsg) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function(){ setStatus(okMsg, 'ok'); })
+      .catch(function(){ fallbackCopy(text, okMsg); });
+  } else { fallbackCopy(text, okMsg); }
+}
+function fallbackCopy(text, okMsg) {
+  // #6 iOS Safari対応強化: opacity:0で隠さず画面外配置、Range+getSelection で確実選択
+  var ta = document.createElement('textarea');
+  ta.value = text;
+  ta.contentEditable = true;
+  ta.readOnly = false;
+  ta.style.position = 'fixed';
+  ta.style.left = '-9999px';
+  ta.style.top = '0';
+  ta.style.fontSize = '16px'; // iOSズーム防止
+  document.body.appendChild(ta);
+  ta.focus();
+  try {
+    var range = document.createRange();
+    range.selectNodeContents(ta);
+    var sel = window.getSelection();
+    if (sel) { sel.removeAllRanges(); sel.addRange(range); }
+    ta.setSelectionRange(0, text.length);
+  } catch(e){}
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch(e){}
+  document.body.removeChild(ta);
+  if (ok) {
+    setStatus(okMsg, 'ok');
+  } else {
+    setStatus('コピーできませんでした。下の枠を長押しで全選択できます。', 'err');
+  }
+}
+
+// ===== ステータス =====
+function setStatus(msg, cls) {
+  var el = document.getElementById('recStatus');
+  el.textContent = msg;
+  el.className = 'status' + (cls ? ' ' + cls : '');
+}
+
+// ===== IndexedDB（未送信の録音を保持） =====
+var DB = null;
+function idbOpen(cb) {
+  if (DB) return cb(DB);
+  var req = indexedDB.open('soap_recorder', 1);
+  req.onupgradeneeded = function(e){
+    var db = e.target.result;
+    if (!db.objectStoreNames.contains('pending')) db.createObjectStore('pending', { keyPath:'id' });
+  };
+  req.onsuccess = function(e){ DB = e.target.result; cb(DB); };
+  req.onerror = function(){ cb(null); };
+}
+function idbPut(rec, cb) {
+  idbOpen(function(db){ if(!db) return cb&&cb();
+    var tx = db.transaction('pending','readwrite'); tx.objectStore('pending').put(rec);
+    tx.oncomplete = function(){ cb&&cb(); }; tx.onerror = function(){ cb&&cb(); }; });
+}
+function idbDelete(id, cb) {
+  idbOpen(function(db){ if(!db) return cb&&cb();
+    var tx = db.transaction('pending','readwrite'); tx.objectStore('pending').delete(id);
+    tx.oncomplete = function(){ cb&&cb(); }; tx.onerror = function(){ cb&&cb(); }; });
+}
+function idbAll(cb) {
+  idbOpen(function(db){ if(!db) return cb([]);
+    var out=[]; var tx=db.transaction('pending','readonly');
+    var cur=tx.objectStore('pending').openCursor();
+    cur.onsuccess=function(e){ var c=e.target.result; if(c){ out.push(c.value); c.continue(); } else cb(out); };
+    cur.onerror=function(){ cb([]); }; });
+}
+function refreshPending() {
+  idbAll(function(list){
+    var card = document.getElementById('pendingCard');
+    var box = document.getElementById('pendingList');
+    if (!list.length) { card.classList.add('hide'); box.innerHTML=''; return; }
+    card.classList.remove('hide');
+    box.innerHTML = '';
+    list.forEach(function(rec){
+      var div = document.createElement('div');
+      div.style.margin = '8px 0';
+      div.innerHTML = '<div class="pending">' + (rec.patientName || '無名') + ' / ' + rec.ts + '</div>';
+      var b = document.createElement('button'); b.className='secondary';
+      // #3 送信中なら再描画時もdisabled表示
+      if (sending[rec.id]) {
+        b.textContent = '送信中…'; b.disabled = true;
+      } else {
+        b.textContent = '再送';
+        b.onclick = function(){
+          b.disabled = true; b.textContent = '送信中…'; // #3 押下即disabled
+          send(rec);
+        };
+      }
+      div.appendChild(b); box.appendChild(div);
+    });
+  });
+}
+</script>
+</body>
+</html>
