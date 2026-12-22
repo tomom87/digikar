@@ -1,7 +1,7 @@
 ---
 title: Repository Structure & Placement Rules
 audience: AI agents (Claude / Cursor / Copilot) + human contributors
-last_updated: 2026-08-11
+last_updated: 2026-12-22
 ---
 
 # Repository Structure & Placement Rules
@@ -159,25 +159,23 @@ $txt = Get-Content $core -Raw -Encoding UTF8
 $txt = $txt -replace '<dc:creator>[^<]*</dc:creator>', '<dc:creator>digikar contributors</dc:creator>'
 $txt = $txt -replace '<cp:lastModifiedBy>[^<]*</cp:lastModifiedBy>', '<cp:lastModifiedBy>digikar contributors</cp:lastModifiedBy>'
 Set-Content -Path $core -Value $txt -Encoding UTF8 -NoNewline
-
-# 再zip
-Compress-Archive -Path "$tmp\*" -DestinationPath 'your-file-clean.xlsx'
 ```
 
-> ⚠️ **`Compress-Archive` で再zipしないでください。**
-> PowerShell の `Compress-Archive` はエントリ名の区切り文字に **バックスラッシュ** を使います。
-> Excel は寛容なので開けますが、**OOXML 仕様は `/` 区切りが正**であり、
-> openpyxl / Apache POI などの厳格なリーダーは `xl/sharedStrings.xml が見つからない` で失敗します。
-> （実際に `templates/forms/health-checkup.xlsx` がこれで壊れていました）
->
-> **Python で再zipしてください**:
-> ```python
-> import zipfile, shutil
-> with zipfile.ZipFile('in.xlsx') as zin, zipfile.ZipFile('out.xlsx','w',zipfile.ZIP_DEFLATED) as zout:
->     for it in zin.infolist():
->         zout.writestr(it.filename.replace('\\','/'), zin.read(it.filename))
-> ```
-> 再zip後は必ず `openpyxl.load_workbook()` で開けることを確認すること。
+再 zip は Python で行う。PowerShell の `Compress-Archive` はエントリ名をバックスラッシュ区切りで書くため、
+Excel では開けても openpyxl や Apache POI では `xl/sharedStrings.xml` が見つからず失敗する（`templates/forms/health-checkup.xlsx` がこれで壊れていた）。
+
+```python
+import os, zipfile
+from pathlib import Path
+
+src = Path(os.environ['TEMP']) / 'xlsx_scan'   # 上で展開し、中身を直したフォルダ
+with zipfile.ZipFile('your-file-clean.xlsx', 'w', zipfile.ZIP_DEFLATED) as z:
+    for p in sorted(src.rglob('*')):
+        if p.is_file():
+            z.write(p, p.relative_to(src).as_posix())
+```
+
+再 zip 後に `openpyxl.load_workbook()` で開けることを確認する。
 
 その他チェック（**grep では検出できないので、必ず zip 展開して中の XML を読むこと**）:
 - セル本体に実患者名・実施設名・実医師名がないか（`xl/sharedStrings.xml` と `xl/worksheets/sheet*.xml` のインライン文字列の両方）
